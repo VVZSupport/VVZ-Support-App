@@ -133,10 +133,27 @@ document.getElementById("enableNotifications")?.addEventListener("click", async 
     const registration = await navigator.serviceWorker.register("./sw.js");
     await navigator.serviceWorker.ready;
 
-    const token = await getToken(firebaseMessaging, {
-      vapidKey: VAPID_KEY,
-      serviceWorkerRegistration: registration
-    });
+    const applicationServerKey = Uint8Array.from(
+  atob(
+    VAPID_KEY
+      .replace(/-/g, "+")
+      .replace(/_/g, "/")
+      .padEnd(Math.ceil(VAPID_KEY.length / 4) * 4, "=")
+  ),
+  c => c.charCodeAt(0)
+);
+
+if (
+  applicationServerKey.length !== 65 ||
+  applicationServerKey[0] !== 4
+) {
+  throw new Error("De VAPID-sleutel is geen geldige P-256-sleutel.");
+}
+
+const token = await getToken(firebaseMessaging, {
+  vapidKey: VAPID_KEY,
+  serviceWorkerRegistration: registration
+});
 
     if (!token) {
       setStatus("Firebase heeft nog geen apparaattoken afgegeven. Controleer of meldingen op dit toestel zijn toegestaan.");
