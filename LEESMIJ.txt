@@ -1,0 +1,22 @@
+VVZ Support – update v4
+
+Inhoud:
+- index.html: Supporters verwijderd; Facebook, Instagram en meldingsinstellingen toegevoegd.
+- style.css: opnieuw opgebouwd in de bestaande rood/groen/zwart/witte stijl.
+- app.js: categorievoorkeuren lokaal opslaan, toestemming aanvragen en lokale testmelding.
+- sw.js: cache v4 en ontvangst-handler voor toekomstige pushberichten.
+- manifest.webmanifest: volledige PWA-manifestconfiguratie.
+
+BELANGRIJK OVER PUSH:
+Deze versie vraagt toestemming en kan een lokale testmelding tonen. Dit is nog geen echte servergestuurde pushdienst. Voor automatische meldingen als de app gesloten is, moet nog een pushprovider worden ingesteld (bijvoorbeeld Firebase Cloud Messaging), inclusief VAPID/Firebase-configuratie en een veilige manier om pushberichten te versturen. Zet nooit geheime serversleutels in app.js.
+
+Installeren:
+1. Maak een reservekopie van je huidige repository.
+2. Vervang de bestanden in de hoofdmap door de bestanden uit deze ZIP.
+3. Voeg de twee PNG-appiconen toe (192x192 en 512x512). Als je die nog niet hebt, kun je voorlopig de icon-verwijzingen uit manifest.webmanifest weghalen.
+4. Commit de wijzigingen op GitHub.
+5. Open de app via HTTPS en ververs de pagina. Bij een oude cache kan het helpen de sitegegevens te wissen of de app opnieuw te openen.
+
+Let op:
+- De nieuwe style.css is opnieuw opgebouwd omdat de oude niet beschikbaar was; details kunnen dus iets afwijken van de huidige vormgeving.
+- De voorkeuren worden lokaal op het toestel opgeslagen; ze worden nog niet naar een pushserver gesynchroniseerd.
