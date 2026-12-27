@@ -1,0 +1,94 @@
+
+name: VVZ Support - Wedstrijden testen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-wedstrijden:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: HTML uitlezen
+        run: npm install cheerio
+
+      - name: Programma en uitslagen controleren
+        run: |
+          node --input-type=module <<'NODE'
+          import * as cheerio from "cheerio";
+
+          const pages = [
+            {
+              naam: "PROGRAMMA",
+              url: "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/programma/"
+            },
+            {
+              naam: "UITSLAGEN",
+              url: "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/uitslagen/"
+            }
+          ];
+
+          for (const page of pages) {
+            console.log("\n========== " + page.naam + " ==========");
+
+            const response = await fetch(page.url, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 VVZ-Support"
+              }
+            });
+
+            console.log("HTTP-status:", response.status);
+
+            if (!response.ok) {
+              throw new Error(page.naam + " niet bereikbaar");
+            }
+
+            const html = await response.text();
+            const $ = cheerio.load(html);
+
+            console.log("Paginatitel:", $("title").text().trim());
+
+            $("table").each((tableIndex, table) => {
+              console.log("\nTABEL:", tableIndex + 1);
+
+              $(table).find("tr").slice(0, 30).each((_, row) => {
+                const cells = $(row)
+                  .find("th, td")
+                  .map((_, cell) => $(cell).text().replace(/\s+/g, " ").trim())
+                  .get();
+
+                if (cells.length) {
+                  console.log(cells.join(" | "));
+                }
+              });
+            });
+
+            const text = $("body").text().replace(/\s+/g, " ").trim();
+            const zoekterm = "Zwaagwesteinde";
+            let positie = text.toLowerCase().indexOf(zoekterm.toLowerCase());
+
+            if (positie >= 0) {
+              console.log("\nTEKST RONDOM VV ZWAAGWESTEINDE:");
+              while (positie >= 0) {
+                console.log(text.slice(
+                  Math.max(0, positie - 180),
+                  Math.min(text.length, positie + 350)
+                ));
+                positie = text.toLowerCase().indexOf(
+                  zoekterm.toLowerCase(),
+                  positie + zoekterm.length
+                );
+              }
+            } else {
+              console.log("VV Zwaagwesteinde niet gevonden in de pagin tekst.");
+            }
+          }
+          NODE
