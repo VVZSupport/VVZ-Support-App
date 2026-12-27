@@ -1,5 +1,5 @@
 
-name: VVZ Support - Wedstrijddatums controleren
+name: VVZ Support - Wedstrijden met juiste datums controleren
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
       - name: Cheerio installeren
         run: npm install cheerio
 
-      - name: VVZ-wedstrijden uitlezen
+      - name: Wedstrijden per datum uitlezen
         run: |
           node --input-type=module <<'NODE'
           import * as cheerio from "cheerio";
@@ -36,65 +36,66 @@ jobs:
           }
 
           const $ = cheerio.load(await response.text());
+          const wedstrijden = [];
 
-          const datePattern = /\b(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\s+\d{1,2}\s+[a-z]+\s+20\d{2}\b/i;
+          $("table").each((_, table) => {
+            const tabel = $(table);
+            const kop = tabel.find("tr").first().text();
 
-          const matches = [];
-          let currentDate = "DATUM NIET GEVONDEN";
+            if (!kop.includes("Thuis") || !kop.includes("Uit")) return;
 
-          $("body").find("*").each((_, element) => {
-            const node = $(element);
+            let datum = "";
+            let vorig = tabel.prev();
 
-            if (element.tagName === "table") {
-              const rows = node.find("tr");
+            for (let i = 0; i < 8 && vorig.length; i++) {
+              const tekst = vorig.text().replace(/\s+/g, " ").trim();
+              const gevonden = tekst.match(
+                /\b(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\s+\d{1,2}\s+[a-z]+\s+20\d{2}\b/i
+              );
 
-              if (!rows.first().text().includes("Thuis")) return;
+              if (gevonden) {
+                datum = gevonden[0];
+                break;
+              }
 
-              rows.slice(1).each((_, row) => {
-                const cells = $(row).find("th, td").map((_, cell) =>
-                  $(cell).text().replace(/\s+/g, " ").trim()
-                ).get();
-
-                if (cells.length < 3) return;
-
-                const home = cells[0];
-                const time = cells[1];
-                const away = cells[2];
-
-                if (
-                  home.toLowerCase().includes("zwaagwesteinde") ||
-                  away.toLowerCase().includes("zwaagwesteinde")
-                ) {
-                  matches.push({ date: currentDate, home, time, away });
-                }
-              });
+              vorig = vorig.prev();
             }
 
-            const directText = node.clone().children().remove().end()
-              .text().replace(/\s+/g, " ").trim();
+            tabel.find("tr").slice(1).each((_, rij) => {
+              const cellen = $(rij).find("th, td").map((_, cel) =>
+                $(cel).text().replace(/\s+/g, " ").trim()
+              ).get();
 
-            const dateMatch = directText.match(datePattern);
+              if (cellen.length < 3) return;
 
-            if (dateMatch) {
-              currentDate = dateMatch[0];
-            }
+              const thuis = cellen[0];
+              const tijd = cellen[1];
+              const uit = cellen[2];
+
+              if (
+                thuis.toLowerCase().includes("zwaagwesteinde") ||
+                uit.toLowerCase().includes("zwaagwesteinde")
+              ) {
+                wedstrijden.push({ datum, thuis, tijd, uit });
+              }
+            });
           });
 
-          console.log("VVZ WEDSTRIJDEN 2026-2027");
+          console.log("VVZ WEDSTRIJDEN");
           console.log("========================");
 
-          for (const match of matches) {
+          for (const w of wedstrijden) {
             console.log("------------------------");
-            console.log("DATUM:", match.date);
-            console.log("THUIS:", match.home);
-            console.log("TIJD:", match.time);
-            console.log("UIT:", match.away);
+            console.log("DATUM:", w.datum || "NIET GEVONDEN");
+            console.log("THUIS:", w.thuis);
+            console.log("TIJD:", w.tijd);
+            console.log("UIT:", w.uit);
           }
 
           console.log("========================");
-          console.log("TOTAAL GEVONDEN:", matches.length);
+          console.log("TOTAAL:", wedstrijden.length);
 
-          if (matches.length === 0) {
-            throw new Error("Geen VVZ-wedstrijden gevonden.");
+          if (wedstrijden.length !== 14 || wedstrijden.some(w => !w.datum)) {
+            throw new Error("Aantal wedstrijden of datums klopt niet.");
           }
           NODE
