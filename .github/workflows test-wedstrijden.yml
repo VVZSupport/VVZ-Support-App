@@ -1,5 +1,5 @@
 
-name: VVZ Support - Datumcontrole wedstrijden
+name: VVZ Support - VVZ wedstrijddatums controleren
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ jobs:
       - name: Cheerio installeren
         run: npm install cheerio
 
-      - name: Datums bij VVZ-wedstrijden controleren
+      - name: VVZ-wedstrijden met datums uitlezen
         run: |
           node --input-type=module <<'NODE'
           import * as cheerio from "cheerio";
@@ -39,71 +39,93 @@ jobs:
 
           const $ = cheerio.load(await response.text());
 
-          console.log("Pagina:", $("title").text().trim());
-          console.log("Zoeken naar wedstrijden van VV Zwaagwesteinde...");
+          const datePattern = /\b(maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\s+\d{1,2}\s+[a-z]+\s+20\d{2}\b/i;
 
-          let gevonden = 0;
+          let currentDate = "DATUM NIET GEVONDEN";
+          let count = 0;
+          const matches = [];
 
-          $("table").each((index, table) => {
-            const rows = $(table).find("tr");
-            const header = rows.first().text().replace(/\s+/g, " ");
+          function walk(node) {
+            if (node.type !== "tag") return;
 
-            if (!header.includes("Thuis") || !header.includes("Uit")) {
+            if (node.tagName === "table") {
+              const rows = $(node).find("tr");
+              const header = rows.first().text().replace(/\s+/g, " ");
+
+              if (header.includes("Thuis") && header.includes("Uit")) {
+                rows.slice(1).each((_, row) => {
+                  const cells = $(row).find("th, td").map((_, cell) =>
+                    $(cell).text().replace(/\s+/g, " ").trim()
+                  ).get();
+
+                  if (cells.length < 3) return;
+
+                  const home = cells[0];
+                  const time = cells[1];
+                  const away = cells[2];
+
+                  if (
+                    home.toLowerCase().includes("zwaagwesteinde") ||
+                    away.toLowerCase().includes("zwaagwesteinde")
+                  ) {
+                    matches.push({
+                      date: currentDate,
+                      home,
+                      time,
+                      away
+                    });
+                  }
+                });
+              }
+
               return;
             }
 
-            let date = "DATUM NOG NIET GEVONDEN";
-            let current = $(table);
+            const text = $(node).text().replace(/\s+/g, " ").trim();
 
-            for (let i = 0; i < 12; i++) {
-              current = current.prev();
+            if (text.length <= 80) {
+              const dateMatch = text.match(datePattern);
 
-              if (!current.length) {
-                current = $(table).parent().prev();
-                if (!current.length) break;
-              }
+              if (dateMatch) {
+                const childHasDate = (node.children || []).some(child => {
+                  if (child.type !== "tag") return false;
+                  const childText = $(child).text().replace(/\s+/g, " ").trim();
+                  return childText.length <= 80 && datePattern.test(childText);
+                });
 
-              const text = current.text().replace(/\s+/g, " ").trim();
-
-              const match = text.match(
-                /(maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\s+\d{1,2}\s+[a-z]+\s+20\d{2}/i
-              );
-
-              if (match) {
-                date = match[0];
-                break;
+                if (!childHasDate) {
+                  currentDate = dateMatch[0];
+                }
               }
             }
 
-            rows.slice(1).each((_, row) => {
-              const cells = $(row).find("th, td").map((_, cell) =>
-                $(cell).text().replace(/\s+/g, " ").trim()
-              ).get();
+            for (const child of node.children || []) {
+              walk(child);
+            }
+          }
 
-              if (cells.length < 3) return;
+          walk($("body")[0]);
 
-              const home = cells[0];
-              const time = cells[1];
-              const away = cells[2];
+          console.log("VVZ WEDSTRIJDEN 2026-2027");
+          console.log("========================");
 
-              if (
-                home.toLowerCase().includes("zwaagwesteinde") ||
-                away.toLowerCase().includes("zwaagwesteinde")
-              ) {
-                gevonden++;
-                console.log("-------------------------");
-                console.log("DATUM:", date);
-                console.log("THUIS:", home);
-                console.log("TIJD:", time);
-                console.log("UIT:", away);
-              }
-            });
-          });
+          for (const match of matches) {
+            count++;
+            console.log("------------------------");
+            console.log("DATUM:", match.date);
+            console.log("THUIS:", match.home);
+            console.log("TIJD:", match.time);
+            console.log("UIT:", match.away);
+          }
 
-          console.log("-------------------------");
-          console.log("TOTAAL VVZ-WEDSTRIJDEN:", gevonden);
+          console.log("========================");
+          console.log("TOTAAL GEVONDEN:", count);
 
-          if (gevonden === 0) {
+          if (count === 0) {
             throw new Error("Geen VVZ-wedstrijden gevonden.");
+          }
+
+          if (matches.some(match => match.date === "DATUM NIET GEVONDEN")) {
+            console.log("LET OP: Niet bij alle wedstrijden is een datum gevonden.");
           }
           NODE
