@@ -1,0 +1,124 @@
+
+name: VVZ Support - Wedstrijdgegevens onderzoeken
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: HTML-onderzoek uitvoeren
+        run: |
+          npm init -y
+          npm install cheerio
+
+          node <<'NODE'
+          const cheerio = require('cheerio');
+
+          const urls = [
+            'https://www.hollandsevelden.nl/wedstrijd/149135418/23-01-2027-zwaagwesteinde-onr/',
+            'https://www.hollandsevelden.nl/wedstrijd/149135426/30-01-2027-opende-zwaagwesteinde/',
+            'https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/uitslagen/'
+          ];
+
+          async function inspect(url) {
+            console.log('\n================================');
+            console.log('PAGINA:', url);
+            console.log('================================');
+
+            const response = await fetch(url);
+            console.log('HTTP STATUS:', response.status);
+
+            if (!response.ok) {
+              console.log('Pagina kon niet worden opgehaald.');
+              return;
+            }
+
+            const html = await response.text();
+            const $ = cheerio.load(html);
+
+            console.log('\nTITEL:', $('title').text().trim());
+            console.log('KOP:', $('h1').first().text().trim());
+            console.log(
+              'OMSCHRIJVING:',
+              $('meta[name="description"]').attr('content') || 'Niet gevonden'
+            );
+
+            console.log('\n--- JSON-LD GEGEVENS ---');
+            $('script[type="application/ld+json"]').each((i, el) => {
+              console.log($(el).text().trim().slice(0, 4000));
+            });
+
+            console.log('\n--- TIME-ELEMENTEN ---');
+            $('time').each((i, el) => {
+              console.log(
+                'Tekst:', $(el).text().trim(),
+                '| datetime:', $(el).attr('datetime') || ''
+              );
+            });
+
+            console.log('\n--- ELEMENTEN MET TIJDEN ---');
+            const gevondenTijden = new Set();
+
+            $('body *').each((i, el) => {
+              const tekst = $(el).clone().children().remove().end().text().trim();
+
+              if (
+                tekst.length > 0 &&
+                tekst.length < 180 &&
+                /\b\d{1,2}:\d{2}\b/.test(tekst)
+              ) {
+                const regel = `${el.tagName} | ${$(el).attr('class') || ''} | ${tekst}`;
+
+                if (!gevondenTijden.has(regel)) {
+                  gevondenTijden.add(regel);
+                  console.log(regel);
+                }
+              }
+            });
+
+            console.log('\n--- MOGELIJKE UITSLAGREGELS ---');
+            $('table tr').each((i, el) => {
+              const regel = $(el).text().replace(/\s+/g, ' ').trim();
+
+              if (regel) {
+                console.log(regel);
+              }
+            });
+
+            console.log('\n--- TEKST RONDOM UITSLAG ---');
+            const tekst = $('body').text().replace(/\s+/g, ' ');
+            const woorden = ['uitslag', 'resultaat', 'score'];
+
+            for (const woord of woorden) {
+              const positie = tekst.toLowerCase().indexOf(woord);
+
+              if (positie >= 0) {
+                console.log(
+                  woord + ':',
+                  tekst.slice(Math.max(0, positie - 150), positie + 400)
+                );
+              }
+            }
+          }
+
+          (async () => {
+            for (const url of urls) {
+              try {
+                await inspect(url);
+              } catch (error) {
+                console.log('FOUT:', error.message);
+              }
+            }
+          })();
+          NODE
