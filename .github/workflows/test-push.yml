@@ -277,6 +277,138 @@ jobs:
 
             await checkNews();
             await checkAgenda();
+          
+            // WEDSTRIJDEN VAN VVZ CONTROLEREN
+            async function checkMatches() {
+              const pageUrl =
+                "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/programma/";
+
+              const response = await fetch(pageUrl);
+              if (!response.ok) {
+                throw new Error("Programmapagina niet bereikbaar: " + response.status);
+              }
+
+              const $ = cheerio.load(await response.text());
+              const matchUrls = new Set();
+
+              $("tr").each((_, row) => {
+                const rowText = $(row).text().replace(/\s+/g, " ");
+
+                if (!/zwaagwesteinde/i.test(rowText)) return;
+
+                $(row).find("a[href]").each((_, link) => {
+                  const href = $(link).attr("href");
+
+                  if (href && /\/wedstrijd\/\d+\//.test(href)) {
+                    matchUrls.add(new URL(href, pageUrl).href);
+                  }
+                });
+              });
+
+              if (matchUrls.size === 0) {
+                throw new Error("Geen VVZ-wedstrijdlinks gevonden.");
+              }
+
+              const matches = {};
+
+              for (const url of matchUrls) {
+                const detailResponse = await fetch(url);
+                if (!detailResponse.ok) {
+                  throw new Error("Wedstrijdpagina niet bereikbaar: " + url);
+                }
+
+                const detail = cheerio.load(await detailResponse.text());
+                let event = null;
+
+                detail('script[type="application/ld+json"]').each((_, el) => {
+                  try {
+                    const data = JSON.parse(detail(el).text());
+                    const nodes = Array.isArray(data["@graph"])
+                      ? data["@graph"]
+                      : [data];
+
+                    event = nodes.find(item =>
+                      item &&
+                      (item["@type"] === "SportsEvent" ||
+                       (Array.isArray(item["@type"]) &&
+                        item["@type"].includes("SportsEvent")))
+                    ) || event;
+                  } catch {}
+                });
+
+                if (!event || !event.name || !event.startDate) {
+                  throw new Error("Wedstrijdgegevens ontbreken: " + url);
+                }
+
+                if (!/zwaagwesteinde/i.test(event.name)) continue;
+
+                matches[url] = {
+                  name: event.name,
+                  startDate: event.startDate
+                };
+              }
+
+              if (Object.keys(matches).length === 0) {
+                throw new Error("Geen VVZ-wedstrijden uitgelezen.");
+              }
+
+              const stateRef = db.collection("settings").doc("matches-monitor");
+              const state = await stateRef.get();
+
+              // Eerste controle: bestaande wedstrijden onthouden
+              if (!state.exists) {
+                await stateRef.set({
+                  matches,
+                  updatedAt: new Date().toISOString()
+                });
+                console.log(
+                  "Eerste wedstrijdcontrole opgeslagen. Geen meldingen verstuurd."
+                );
+                console.log("VVZ-wedstrijden gevonden:", Object.keys(matches).length);
+                return;
+              }
+
+              const previous = state.data().matches || {};
+
+              for (const [url, match] of Object.entries(matches)) {
+                const oldMatch = previous[url];
+
+                const prettyDate = value => {
+                  const [date, time] = value.split("T");
+                  const [year, month, day] = date.split("-");
+                  return `${day}-${month}-${year} om ${time.slice(0, 5)}`;
+                };
+
+                if (!oldMatch) {
+                  await sendToCategory(
+                    "wedstrijden",
+                    "Nieuwe wedstrijd van VVZ!",
+                    `${match.name} - ${prettyDate(match.startDate)}`,
+                    url
+                  );
+                  console.log("Nieuwe wedstrijd:", match.name);
+                } else if (oldMatch.startDate !== match.startDate) {
+                  await sendToCategory(
+                    "wedstrijden",
+                    "Wedstrijd gewijzigd!",
+                    `${match.name}: ${prettyDate(oldMatch.startDate)} → ${prettyDate(match.startDate)}`,
+                    url
+                  );
+                  console.log("Wedstrijd gewijzigd:", match.name);
+                }
+              }
+
+              await stateRef.set({
+                matches,
+                updatedAt: new Date().toISOString()
+              });
+
+              console.log(
+                "Wedstrijdcontrole afgerond. VVZ-wedstrijden:",
+                Object.keys(matches).length
+              );
+            }
+
 
           } catch (error) {
             console.error("Fout:", error.code || "", error.message || error);
