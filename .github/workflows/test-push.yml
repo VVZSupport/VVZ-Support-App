@@ -1,5 +1,5 @@
 
-name: VVZ Support - Pushmelding per categorie
+name: VVZ Support - Pushmeldingen
 
 on:
   workflow_dispatch:
@@ -17,13 +17,15 @@ on:
       message_title:
         description: "Titel van de melding"
         required: true
-        default: "VVZ Support"
+        default: "VVZ Support test"
         type: string
       message_body:
         description: "Tekst van de melding"
         required: true
-        default: "Er is nieuws van VVZ Support!"
+        default: "Dit is een testmelding van VVZ Support."
         type: string
+  schedule:
+    - cron: "*/15 * * * *"
 
 permissions:
   contents: read
@@ -31,6 +33,7 @@ permissions:
 jobs:
   send:
     runs-on: ubuntu-latest
+
     steps:
       - name: Repository ophalen
         uses: actions/checkout@v4
@@ -40,79 +43,172 @@ jobs:
         with:
           node-version: 24
 
-      - name: Firebase Admin installeren
-        run: npm install firebase-admin
+      - name: Benodigde pakketten installeren
+        run: npm install firebase-admin cheerio
 
-      - name: Pushmelding versturen
+      - name: Nieuws controleren en meldingen versturen
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          EVENT_NAME: ${{ github.event_name }}
+          CATEGORY: ${{ inputs.category }}
           MESSAGE_TITLE: ${{ inputs.message_title }}
           MESSAGE_BODY: ${{ inputs.message_body }}
-          CATEGORY: ${{ inputs.category }}
         run: |
           node --input-type=module <<'NODE'
           import { initializeApp, cert } from "firebase-admin/app";
           import { getFirestore } from "firebase-admin/firestore";
           import { getMessaging } from "firebase-admin/messaging";
+          import * as cheerio from "cheerio";
 
           try {
             const serviceAccount = JSON.parse(
               process.env.FIREBASE_SERVICE_ACCOUNT
             );
 
-            initializeApp({
-              credential: cert(serviceAccount)
-            });
+            initializeApp({ credential: cert(serviceAccount) });
 
             const db = getFirestore();
-            const snapshot = await db.collection("devices").get();
+            const messaging = getMessaging();
 
-            const category = process.env.CATEGORY;
+            async function sendToCategory(category, title, body, link) {
+              const snapshot = await db.collection("devices").get();
 
-            const tokens = snapshot.docs
-              .filter(doc => doc.data().categories?.[category] === true)
-              .map(doc => doc.data().token)
-              .filter(token => typeof token === "string" && token.length > 0);
+              const tokens = snapshot.docs
+                .filter(doc => doc.data().categories?.[category] === true)
+                .map(doc => doc.data().token)
+                .filter(token => typeof token === "string" && token.length > 0);
 
-            console.log("Categorie:", category);
-            console.log("Ontvangers:", tokens.length);
+              console.log("Categorie:", category);
+              console.log("Ontvangers:", tokens.length);
 
-            if (tokens.length === 0) {
-              console.log("Geen toestellen hebben deze categorie ingeschakeld.");
+              let success = 0;
+              let failure = 0;
+
+              for (let i = 0; i < tokens.length; i += 500) {
+                const result = await messaging.sendEachForMulticast({
+                  tokens: tokens.slice(i, i + 500),
+                  notification: { title, body },
+                  webpush: {
+                    fcmOptions: {
+                      link: link || "https://vvzsupport.github.io/VVZ-Support-App/"
+                    }
+                  }
+                });
+
+                success += result.successCount;
+                failure += result.failureCount;
+              }
+
+              console.log("Succesvol:", success);
+              console.log("Mislukt:", failure);
+
+              if (failure > 0) {
+                throw new Error("Een of meer meldingen zijn mislukt.");
+              }
+            }
+
+            // Handmatige test via GitHub Actions
+            if (process.env.EVENT_NAME === "workflow_dispatch") {
+              await sendToCategory(
+                process.env.CATEGORY,
+                process.env.MESSAGE_TITLE,
+                process.env.MESSAGE_BODY,
+                "https://vvzsupport.github.io/VVZ-Support-App/"
+              );
               process.exit(0);
             }
 
-            let success = 0;
-            let failure = 0;
+            // Automatische controle van de officiële nieuwspagina
+            const pageUrl = "https://www.vvzwaagwesteinde.nl/nieuws";
+            const response = await fetch(pageUrl);
 
-            for (let i = 0; i < tokens.length; i += 500) {
-              const batch = tokens.slice(i, i + 500);
+            if (!response.ok) {
+              throw new Error("Nieuwspagina niet bereikbaar: " + response.status);
+            }
 
-              const result = await getMessaging().sendEachForMulticast({
-                tokens: batch,
-                notification: {
-                  title: process.env.MESSAGE_TITLE,
-                  body: process.env.MESSAGE_BODY
-                },
-                webpush: {
-                  fcmOptions: {
-                    link: "https://vvzsupport.github.io/VVZ-Support-App/"
-                  }
+            const html = await response.text();
+            const $ = cheerio.load(html);
+
+            const articles = [];
+
+            $("a[href]").each((_, element) => {
+              const text = $(element).text().replace(/\s+/g, " ").trim();
+              const href = $(element).attr("href");
+
+              if (
+                href &&
+                /^Nieuws\s*\|/i.test(text) &&
+                href.includes("/nieuws/")
+              ) {
+                const url = new URL(href, pageUrl).href;
+
+                if (!articles.some(article => article.url === url)) {
+                  articles.push({ title: text, url });
                 }
+              }
+            });
+
+            if (articles.length === 0) {
+              throw new Error("Geen nieuwsartikelen gevonden. Controle nodig.");
+            }
+
+            console.log("Nieuwsartikelen gevonden:", articles.length);
+
+            const stateRef = db.collection("settings").doc("news-monitor");
+            const state = await stateRef.get();
+
+            const newest = articles[0];
+
+            // Eerste keer: alleen de huidige stand opslaan.
+            // Zo ontvangen supporters geen oude nieuwsberichten.
+            if (!state.exists) {
+              await stateRef.set({
+                lastSeenUrl: newest.url,
+                updatedAt: new Date().toISOString()
               });
 
-              success += result.successCount;
-              failure += result.failureCount;
+              console.log("Eerste controle afgerond. Huidig nieuws opgeslagen.");
+              process.exit(0);
             }
 
-            console.log("Succesvol:", success);
-            console.log("Mislukt:", failure);
+            const lastSeenUrl = state.data().lastSeenUrl;
+            const position = articles.findIndex(
+              article => article.url === lastSeenUrl
+            );
 
-            if (failure > 0) {
-              throw new Error("Een of meer meldingen konden niet worden verstuurd.");
+            if (position === -1) {
+              console.log("Laatste bekende bericht niet op de pagina gevonden.");
+              console.log("Geen meldingen verstuurd; controlepunt behouden.");
+              process.exit(0);
             }
+
+            const newArticles = articles.slice(0, position);
+
+            if (newArticles.length === 0) {
+              console.log("Geen nieuw nieuws.");
+              process.exit(0);
+            }
+
+            console.log("Nieuwe nieuwsberichten:", newArticles.length);
+
+            for (const article of [...newArticles].reverse()) {
+              await sendToCategory(
+                "nieuws",
+                "Nieuw nieuws van VVZ!",
+                article.title.replace(/^Nieuws\s*\|\s*/i, ""),
+                article.url
+              );
+            }
+
+            await stateRef.set({
+              lastSeenUrl: newest.url,
+              updatedAt: new Date().toISOString()
+            });
+
+            console.log("Nieuwscontrole succesvol afgerond.");
+
           } catch (error) {
-            console.error("Firebase-fout:", error.code || "", error.message || error);
+            console.error("Fout:", error.code || "", error.message || error);
             process.exit(1);
           }
           NODE
