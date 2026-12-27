@@ -20,13 +20,18 @@ jobs:
       - name: Cheerio installeren
         run: npm install cheerio
 
-      - name: Datums bij wedstrijden controleren
+      - name: Datums bij VVZ-wedstrijden controleren
         run: |
           node --input-type=module <<'NODE'
           import * as cheerio from "cheerio";
 
           const url = "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/programma/";
-          const response = await fetch(url);
+
+          const response = await fetch(url, {
+            headers: {
+              "User-Agent": "Mozilla/5.0 VVZ-Support"
+            }
+          });
 
           if (!response.ok) {
             throw new Error("Programma niet bereikbaar: " + response.status);
@@ -34,18 +39,23 @@ jobs:
 
           const $ = cheerio.load(await response.text());
 
+          console.log("Pagina:", $("title").text().trim());
+          console.log("Zoeken naar wedstrijden van VV Zwaagwesteinde...");
+
+          let gevonden = 0;
+
           $("table").each((index, table) => {
             const rows = $(table).find("tr");
-            const firstRow = rows.first().text().replace(/\s+/g, " ").trim();
+            const header = rows.first().text().replace(/\s+/g, " ");
 
-            if (!firstRow.includes("Thuis") || !firstRow.includes("Uit")) {
+            if (!header.includes("Thuis") || !header.includes("Uit")) {
               return;
             }
 
-            let date = "DATUM NIET GEVONDEN";
+            let date = "DATUM NOG NIET GEVONDEN";
             let current = $(table);
 
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < 12; i++) {
               current = current.prev();
 
               if (!current.length) {
@@ -54,6 +64,7 @@ jobs:
               }
 
               const text = current.text().replace(/\s+/g, " ").trim();
+
               const match = text.match(
                 /(maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\s+\d{1,2}\s+[a-z]+\s+20\d{2}/i
               );
@@ -79,13 +90,20 @@ jobs:
                 home.toLowerCase().includes("zwaagwesteinde") ||
                 away.toLowerCase().includes("zwaagwesteinde")
               ) {
+                gevonden++;
+                console.log("-------------------------");
                 console.log("DATUM:", date);
                 console.log("THUIS:", home);
                 console.log("TIJD:", time);
                 console.log("UIT:", away);
-                console.log("-------------------------");
               }
             });
           });
-          NODE
 
+          console.log("-------------------------");
+          console.log("TOTAAL VVZ-WEDSTRIJDEN:", gevonden);
+
+          if (gevonden === 0) {
+            throw new Error("Geen VVZ-wedstrijden gevonden.");
+          }
+          NODE
