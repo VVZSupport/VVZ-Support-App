@@ -21,6 +21,7 @@ permissions:
 jobs:
   send:
     runs-on: ubuntu-latest
+
     steps:
       - name: Repository ophalen
         uses: actions/checkout@v4
@@ -28,71 +29,12 @@ jobs:
       - name: Node.js instellen
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Firebase Admin installeren
-        run: |
-          npm init -y
-          npm install firebase-admin
+        run: npm install firebase-admin
 
-      - 
       - name: Pushmelding versturen
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          MESSAGE_TITLE: ${{ inputs.message_title }}
-          MESSAGE_BODY: ${{ inputs.message_body }}
-        run: |
-          node --input-type=module <<'NODE'
-          try {
-            const admin = await import("firebase-admin");
-
-            if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-              throw new Error("GitHub-secret FIREBASE_SERVICE_ACCOUNT ontbreekt.");
-            }
-
-            const serviceAccount = JSON.parse(
-              process.env.FIREBASE_SERVICE_ACCOUNT
-            );
-
-            admin.default.initializeApp({
-              credential: admin.default.credential.cert(serviceAccount)
-            });
-
-            const db = admin.default.firestore();
-            const snapshot = await db.collection("devices").get();
-
-            const tokens = snapshot.docs
-              .map(doc => doc.data().token)
-              .filter(token => typeof token === "string" && token.length > 0);
-
-            console.log("Aantal gevonden toestellen:", tokens.length);
-
-            if (tokens.length === 0) {
-              console.log("Geen apparaattokens gevonden.");
-              process.exit(0);
-            }
-
-            const result = await admin.default.messaging().sendEachForMulticast({
-              tokens,
-              notification: {
-                title: process.env.MESSAGE_TITLE,
-                body: process.env.MESSAGE_BODY
-              }
-            });
-
-            console.log("Succesvol verstuurd:", result.successCount);
-            console.log("Mislukt:", result.failureCount);
-            result.responses.forEach((response, index) => {
-              if (!response.success) {
-                console.error("Fout bij toestel", index, response.error.code, response.error.message);
-              }
-            });
-          } catch (error) {
-            console.error("FOUT:", error.code || "", error.message || error);
-            process.exit(1);
-          }
-          NODE
-
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MESSAGE_TITLE: ${{ inputs.message_title }}
@@ -101,51 +43,52 @@ jobs:
           node --input-type=module <<'NODE'
           import admin from "firebase-admin";
 
-          const serviceAccount = JSON.parse(
-            process.env.FIREBASE_SERVICE_ACCOUNT
-          );
+          try {
+            if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+              throw new Error("FIREBASE_SERVICE_ACCOUNT ontbreekt in GitHub Secrets.");
+            }
 
-          admin.initializeApp({
-            credential: admin.credential.cert(serviceAccount)
-          });
+            const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 
-          const db = admin.firestore();
-          const snapshot = await db.collection("devices").get();
+            admin.initializeApp({
+              credential: admin.credential.cert(serviceAccount)
+            });
 
-          const tokens = snapshot.docs
-            .map(doc => doc.data().token)
-            .filter(token => typeof token === "string" && token.length > 0);
+            const db = admin.firestore();
+            const snapshot = await db.collection("devices").get();
 
-          if (tokens.length === 0) {
-            console.log("Geen geregistreerde apparaattokens gevonden.");
-            process.exit(0);
-          }
+            const tokens = snapshot.docs
+              .map(doc => doc.data().token)
+              .filter(token => typeof token === "string" && token.length > 0);
 
-          let success = 0;
-          let failure = 0;
+            console.log("Gevonden toestellen:", tokens.length);
 
-          for (let i = 0; i < tokens.length; i += 500) {
-            const batch = tokens.slice(i, i + 500);
+            if (tokens.length === 0) {
+              console.log("Geen geregistreerde toestellen gevonden.");
+              process.exit(0);
+            }
 
             const result = await admin.messaging().sendEachForMulticast({
-              tokens: batch,
+              tokens,
               notification: {
                 title: process.env.MESSAGE_TITLE,
                 body: process.env.MESSAGE_BODY
-              },
-              webpush: {
-                notification: {
-                  icon: "https://vvzsupport.github.io/VVZ-Support-App/icon-192.png"
-                },
-                fcmOptions: {
-                  link: "https://vvzsupport.github.io/VVZ-Support-App/"
-                }
               }
             });
 
-            success += result.successCount;
-            failure += result.failureCount;
-          }
+            console.log("Succesvol:", result.successCount);
+            console.log("Mislukt:", result.failureCount);
 
-          console.log(`Verstuurd: ${success}; mislukt: ${failure}`);
+            result.responses.forEach((response, index) => {
+              if (!response.success) {
+                console.error("Toestel", index, response.error.code);
+                console.error(response.error.message);
+              }
+            });
+
+          } catch (error) {
+            console.error("Firebase-fout:", error.code || "", error.message || error);
+            process.exit(1);
+          }
           NODE
+
