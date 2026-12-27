@@ -1,5 +1,5 @@
 
-name: VVZ Support - Wedstrijden met juiste datums controleren
+name: VVZ Support - Officiële wedstrijdpagina's testen
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  datumcontrole:
+  wedstrijdcontrole:
     runs-on: ubuntu-latest
 
     steps:
@@ -20,82 +20,100 @@ jobs:
       - name: Cheerio installeren
         run: npm install cheerio
 
-      - name: Wedstrijden per datum uitlezen
+      - name: Officiële VVZ-wedstrijdpagina's controleren
         run: |
           node --input-type=module <<'NODE'
           import * as cheerio from "cheerio";
 
-          const url = "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/programma/";
+          const wedstrijden = [
+            "https://www.hollandsevelden.nl/wedstrijd/149135418/23-01-2027-zwaagwesteinde-onr/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135426/30-01-2027-opende-zwaagwesteinde/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135433/06-02-2027-zwaagwesteinde-grootegast-fc/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135439/13-02-2027-zwaagwesteinde-be-quick-dokkum/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135445/06-03-2027-noordbergum-zwaagwesteinde/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135452/13-03-2027-zwaagwesteinde-drachten/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135464/21-03-2027-oerterp-zwaagwesteinde/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135466/03-04-2027-zwaagwesteinde-niekerk/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135473/10-04-2027-oosterwolde-sv-zwaagwesteinde/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135485/17-04-2027-zuidhorn-zwaagwesteinde/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135490/24-04-2027-zwaagwesteinde-aduard-2000/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135497/08-05-2027-ont-zwaagwesteinde/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135503/15-05-2027-zwaagwesteinde-vev-67/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135508/22-05-2027-grootegast-fc-zwaagwesteinde/"
+          ];
 
-          const response = await fetch(url, {
-            headers: { "User-Agent": "Mozilla/5.0 VVZ-Support" }
-          });
+          let gelukt = 0;
+          let mislukt = 0;
 
-          if (!response.ok) {
-            throw new Error("Programma niet bereikbaar: " + response.status);
-          }
+          console.log("VVZ SUPPORT - WEDSTRIJDEN");
+          console.log("==============================");
 
-          const $ = cheerio.load(await response.text());
-          const wedstrijden = [];
+          for (const url of wedstrijden) {
+            const pad = new URL(url).pathname;
+            const datumMatch = pad.match(/(\d{2})-(\d{2})-(\d{4})-/);
+            const datum = datumMatch
+              ? `${datumMatch[1]}-${datumMatch[2]}-${datumMatch[3]}`
+              : "ONBEKEND";
 
-          $("table").each((_, table) => {
-            const tabel = $(table);
-            const kop = tabel.find("tr").first().text();
+            console.log("------------------------------");
+            console.log("WEDSTRIJD-ID:", pad.split("/")[2]);
+            console.log("DATUM UIT LINK:", datum);
 
-            if (!kop.includes("Thuis") || !kop.includes("Uit")) return;
+            try {
+              const response = await fetch(url, {
+                headers: {
+                  "User-Agent": "Mozilla/5.0 VVZ-Support"
+                }
+              });
 
-            let datum = "";
-            let vorig = tabel.prev();
+              console.log("HTTP STATUS:", response.status);
 
-            for (let i = 0; i < 8 && vorig.length; i++) {
-              const tekst = vorig.text().replace(/\s+/g, " ").trim();
-              const gevonden = tekst.match(
-                /\b(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\s+\d{1,2}\s+[a-z]+\s+20\d{2}\b/i
-              );
-
-              if (gevonden) {
-                datum = gevonden[0];
-                break;
+              if (!response.ok) {
+                console.log("STATUS: PAGINA NIET BEREIKBAAR");
+                mislukt++;
+                continue;
               }
 
-              vorig = vorig.prev();
+              const html = await response.text();
+              const $ = cheerio.load(html);
+
+              const titel = $("title").first().text().trim();
+              const kop = $("h1").first().text().trim();
+
+              const tekst = $("body").text()
+                .replace(/\s+/g, " ")
+                .trim();
+
+              const tijden = [
+                ...new Set(
+                  tekst.match(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g) || []
+                )
+              ];
+
+              const uitslagen = [
+                ...new Set(
+                  tekst.match(/\b\d{1,2}\s*[-–]\s*\d{1,2}\b/g) || []
+                )
+              ];
+
+              console.log("PAGINATITEL:", titel || "NIET GEVONDEN");
+              console.log("WEDSTRIJDKOP:", kop || "NIET GEVONDEN");
+              console.log("TIJDEN OP PAGINA:", tijden.join(", ") || "NOG NIET GEVONDEN");
+              console.log("MOGELIJKE UITSLAGEN:", uitslagen.join(", ") || "NOG GEEN UITSLAG");
+
+              gelukt++;
+            } catch (error) {
+              console.log("FOUT:", error.message);
+              mislukt++;
             }
-
-            tabel.find("tr").slice(1).each((_, rij) => {
-              const cellen = $(rij).find("th, td").map((_, cel) =>
-                $(cel).text().replace(/\s+/g, " ").trim()
-              ).get();
-
-              if (cellen.length < 3) return;
-
-              const thuis = cellen[0];
-              const tijd = cellen[1];
-              const uit = cellen[2];
-
-              if (
-                thuis.toLowerCase().includes("zwaagwesteinde") ||
-                uit.toLowerCase().includes("zwaagwesteinde")
-              ) {
-                wedstrijden.push({ datum, thuis, tijd, uit });
-              }
-            });
-          });
-
-          console.log("VVZ WEDSTRIJDEN");
-          console.log("========================");
-
-          for (const w of wedstrijden) {
-            console.log("------------------------");
-            console.log("DATUM:", w.datum || "NIET GEVONDEN");
-            console.log("THUIS:", w.thuis);
-            console.log("TIJD:", w.tijd);
-            console.log("UIT:", w.uit);
           }
 
-          console.log("========================");
+          console.log("==============================");
+          console.log("PAGINA'S BEREIKBAAR:", gelukt);
+          console.log("PAGINA'S MISLUKT:", mislukt);
           console.log("TOTAAL:", wedstrijden.length);
 
-          if (wedstrijden.length !== 14 || wedstrijden.some(w => !w.datum)) {
-            throw new Error("Aantal wedstrijden of datums klopt niet.");
+          if (gelukt !== wedstrijden.length) {
+            throw new Error("Niet alle wedstrijdpagina's konden worden gecontroleerd.");
           }
           NODE
