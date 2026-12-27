@@ -1,23 +1,6 @@
 
 /* Firebase pushmeldingen voor VVZ Support */
 
-self.addEventListener("notificationclick", event => {
-  event.notification.close();
-  event.waitUntil((async () => {
-    const windows = await self.clients.matchAll({
-      type: "window",
-      includeUncontrolled: true
-    });
-    for (const client of windows) {
-      if ("focus" in client) {
-        await client.focus();
-        return;
-      }
-    }
-    await self.clients.openWindow("./");
-  })());
-});
-
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
@@ -36,7 +19,27 @@ messaging.onBackgroundMessage(payload => {
   console.log("VVZ Support push ontvangen:", payload);
 });
 
-const CACHE = "vvz-support-v5";
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true
+    });
+
+    for (const client of windows) {
+      if ("focus" in client) {
+        await client.focus();
+        return;
+      }
+    }
+
+    await self.clients.openWindow("./");
+  })());
+});
+
+const CACHE = "vvz-support-v6";
+
 const FILES = [
   "./",
   "./index.html",
@@ -57,7 +60,8 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE).map(key => caches.delete(key))
+        keys.filter(key => key !== CACHE)
+          .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
@@ -65,6 +69,7 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
@@ -73,5 +78,3 @@ self.addEventListener("fetch", event => {
       .then(cached => cached || fetch(event.request))
   );
 });
-
-
