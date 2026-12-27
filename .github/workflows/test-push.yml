@@ -1,17 +1,28 @@
-name: VVZ Support - Test pushmelding
+
+name: VVZ Support - Pushmelding per categorie
 
 on:
   workflow_dispatch:
     inputs:
+      category:
+        description: "Voor welke categorie?"
+        required: true
+        type: choice
+        options:
+          - wedstrijden
+          - nieuws
+          - agenda
+          - fotos
+          - podcast
       message_title:
-        description: "Titel van de testmelding"
+        description: "Titel van de melding"
         required: true
         default: "VVZ Support"
         type: string
       message_body:
-        description: "Tekst van de testmelding"
+        description: "Tekst van de melding"
         required: true
-        default: "De automatische verzendfunctie werkt!"
+        default: "Er is nieuws van VVZ Support!"
         type: string
 
 permissions:
@@ -20,7 +31,6 @@ permissions:
 jobs:
   send:
     runs-on: ubuntu-latest
-
     steps:
       - name: Repository ophalen
         uses: actions/checkout@v4
@@ -38,6 +48,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MESSAGE_TITLE: ${{ inputs.message_title }}
           MESSAGE_BODY: ${{ inputs.message_body }}
+          CATEGORY: ${{ inputs.category }}
         run: |
           node --input-type=module <<'NODE'
           import { initializeApp, cert } from "firebase-admin/app";
@@ -56,35 +67,48 @@ jobs:
             const db = getFirestore();
             const snapshot = await db.collection("devices").get();
 
+            const category = process.env.CATEGORY;
+
             const tokens = snapshot.docs
+              .filter(doc => doc.data().categories?.[category] === true)
               .map(doc => doc.data().token)
               .filter(token => typeof token === "string" && token.length > 0);
 
-            console.log("Gevonden toestellen:", tokens.length);
+            console.log("Categorie:", category);
+            console.log("Ontvangers:", tokens.length);
 
             if (tokens.length === 0) {
-              throw new Error("Geen geregistreerde toestellen gevonden.");
+              console.log("Geen toestellen hebben deze categorie ingeschakeld.");
+              process.exit(0);
             }
 
-            const result = await getMessaging().sendEachForMulticast({
-              tokens,
-              notification: {
-                title: process.env.MESSAGE_TITLE,
-                body: process.env.MESSAGE_BODY
-              }
-            });
+            let success = 0;
+            let failure = 0;
 
-            console.log("Succesvol:", result.successCount);
-            console.log("Mislukt:", result.failureCount);
+            for (let i = 0; i < tokens.length; i += 500) {
+              const batch = tokens.slice(i, i + 500);
 
-            result.responses.forEach((response, index) => {
-              if (!response.success) {
-                console.error("Toestel", index, response.error.code);
-                console.error(response.error.message);
-              }
-            });
+              const result = await getMessaging().sendEachForMulticast({
+                tokens: batch,
+                notification: {
+                  title: process.env.MESSAGE_TITLE,
+                  body: process.env.MESSAGE_BODY
+                },
+                webpush: {
+                  fcmOptions: {
+                    link: "https://vvzsupport.github.io/VVZ-Support-App/"
+                  }
+                }
+              });
 
-            if (result.failureCount > 0) {
+              success += result.successCount;
+              failure += result.failureCount;
+            }
+
+            console.log("Succesvol:", success);
+            console.log("Mislukt:", failure);
+
+            if (failure > 0) {
               throw new Error("Een of meer meldingen konden niet worden verstuurd.");
             }
           } catch (error) {
