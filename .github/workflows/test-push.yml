@@ -46,7 +46,7 @@ jobs:
       - name: Benodigde pakketten installeren
         run: npm install firebase-admin cheerio
 
-      - name: Nieuws en agenda controleren
+      - name: Nieuws, agenda, wedstrijden en uitslagen controleren
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           EVENT_NAME: ${{ github.event_name }}
@@ -225,7 +225,6 @@ jobs:
               const stateRef = db.collection("settings").doc("agenda-monitor");
               const state = await stateRef.get();
 
-              // Eerste keer: bestaande evenementen alleen onthouden
               if (!state.exists) {
                 await stateRef.set({
                   knownUrls: events.map(item => item.url),
@@ -243,8 +242,6 @@ jobs:
 
               for (const event of newEvents) {
                 let title = event.fallbackTitle;
-
-                // Haal de duidelijke titel op van de detailpagina
                 const detailResponse = await fetch(event.url);
 
                 if (detailResponse.ok) {
@@ -275,9 +272,6 @@ jobs:
               console.log("Agendacontrole succesvol afgerond.");
             }
 
-            await checkNews();
-            await checkAgenda();
-          
             // WEDSTRIJDEN VAN VVZ CONTROLEREN
             async function checkMatches() {
               const pageUrl =
@@ -355,7 +349,6 @@ jobs:
               const stateRef = db.collection("settings").doc("matches-monitor");
               const state = await stateRef.get();
 
-              // Eerste controle: bestaande wedstrijden onthouden
               if (!state.exists) {
                 await stateRef.set({
                   matches,
@@ -408,11 +401,124 @@ jobs:
                 Object.keys(matches).length
               );
             }
-                await checkMatches();
 
+            // UITSLAGEN VAN VVZ CONTROLEREN
+            async function checkResults() {
+              const pageUrl =
+                "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/uitslagen/";
+
+              const response = await fetch(pageUrl, {
+                headers: {
+                  "User-Agent": "Mozilla/5.0 VVZ-Support"
+                }
+              });
+
+              if (!response.ok) {
+                throw new Error("Uitslagenpagina niet bereikbaar: " + response.status);
+              }
+
+              const $ = cheerio.load(await response.text());
+              const results = {};
+
+              $("tr").each((_, row) => {
+                const cells = $(row).find("td").map((_, cell) =>
+                  $(cell).text().replace(/\s+/g, " ").trim()
+                ).get();
+
+                if (cells.length < 3) return;
+
+                const home = cells[0];
+                const score = cells[1];
+                const away = cells[2];
+
+                if (!/zwaagwesteinde/i.test(home + " " + away)) return;
+                if (!/^\d+\s*[-–]\s*\d+$/.test(score)) return;
+
+                const key = `${home.toLowerCase()}|${away.toLowerCase()}`;
+
+                const matchLink = $(row).find("a[href]").toArray()
+                  .map(link => $(link).attr("href"))
+                  .find(href => href && /\/wedstrijd\/\d+\//.test(href));
+
+                results[key] = {
+                  home,
+                  away,
+                  score,
+                  url: matchLink
+                    ? new URL(matchLink, pageUrl).href
+                    : pageUrl
+                };
+              });
+
+              console.log("VVZ-uitslagen gevonden:", Object.keys(results).length);
+
+              if (Object.keys(results).length === 0) {
+                throw new Error("Geen VVZ-uitslagen gevonden.");
+              }
+
+              const stateRef = db.collection("settings").doc("results-monitor");
+              const state = await stateRef.get();
+
+              // Eerste controle: bestaande uitslagen onthouden
+              if (!state.exists) {
+                await stateRef.set({
+                  results,
+                  updatedAt: new Date().toISOString()
+                });
+
+                console.log(
+                  "Eerste uitslagcontrole opgeslagen. Geen oude meldingen verstuurd."
+                );
+                return;
+              }
+
+              const previous = state.data().results || {};
+
+              for (const [key, result] of Object.entries(results)) {
+                const oldResult = previous[key];
+
+                if (!oldResult) {
+                  await sendToCategory(
+                    "wedstrijden",
+                    "Uitslag bekend! ⚽",
+                    `${result.home} ${result.score} ${result.away}`,
+                    result.url
+                  );
+
+                  console.log(
+                    "Nieuwe uitslag:",
+                    result.home,
+                    result.score,
+                    result.away
+                  );
+
+                } else if (oldResult.score !== result.score) {
+                  await sendToCategory(
+                    "wedstrijden",
+                    "Uitslag bijgewerkt!",
+                    `${result.home}: ${oldResult.score} → ${result.score} tegen ${result.away}`,
+                    result.url
+                  );
+
+                  console.log("Uitslag gewijzigd:", result.home);
+                }
+              }
+
+              await stateRef.set({
+                results: { ...previous, ...results },
+                updatedAt: new Date().toISOString()
+              });
+
+              console.log("Uitslagcontrole succesvol afgerond.");
+            }
+
+            // Alle automatische controles uitvoeren
+            await checkNews();
+            await checkAgenda();
+            await checkMatches();
+            await checkResults();
 
           } catch (error) {
-              
             console.error("Fout:", error.code || "", error.message || error);
             process.exit(1);
           }
