@@ -408,9 +408,11 @@ jobs:
                 Object.keys(matches).length
               );
             }
+                await checkMatches();
 
 
           } catch (error) {
+              
             console.error("Fout:", error.code || "", error.message || error);
             process.exit(1);
           }
