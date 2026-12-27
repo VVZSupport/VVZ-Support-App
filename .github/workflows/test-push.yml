@@ -35,7 +35,64 @@ jobs:
           npm init -y
           npm install firebase-admin
 
+      - 
       - name: Pushmelding versturen
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          MESSAGE_TITLE: ${{ inputs.message_title }}
+          MESSAGE_BODY: ${{ inputs.message_body }}
+        run: |
+          node --input-type=module <<'NODE'
+          try {
+            const admin = await import("firebase-admin");
+
+            if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+              throw new Error("GitHub-secret FIREBASE_SERVICE_ACCOUNT ontbreekt.");
+            }
+
+            const serviceAccount = JSON.parse(
+              process.env.FIREBASE_SERVICE_ACCOUNT
+            );
+
+            admin.default.initializeApp({
+              credential: admin.default.credential.cert(serviceAccount)
+            });
+
+            const db = admin.default.firestore();
+            const snapshot = await db.collection("devices").get();
+
+            const tokens = snapshot.docs
+              .map(doc => doc.data().token)
+              .filter(token => typeof token === "string" && token.length > 0);
+
+            console.log("Aantal gevonden toestellen:", tokens.length);
+
+            if (tokens.length === 0) {
+              console.log("Geen apparaattokens gevonden.");
+              process.exit(0);
+            }
+
+            const result = await admin.default.messaging().sendEachForMulticast({
+              tokens,
+              notification: {
+                title: process.env.MESSAGE_TITLE,
+                body: process.env.MESSAGE_BODY
+              }
+            });
+
+            console.log("Succesvol verstuurd:", result.successCount);
+            console.log("Mislukt:", result.failureCount);
+            result.responses.forEach((response, index) => {
+              if (!response.success) {
+                console.error("Fout bij toestel", index, response.error.code, response.error.message);
+              }
+            });
+          } catch (error) {
+            console.error("FOUT:", error.code || "", error.message || error);
+            process.exit(1);
+          }
+          NODE
+
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MESSAGE_TITLE: ${{ inputs.message_title }}
