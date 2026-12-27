@@ -1,0 +1,104 @@
+
+name: VVZ Support - Uitslagen testen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-uitslagen:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository ophalen
+        uses: actions/checkout@v4
+
+      - name: Node.js instellen
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Cheerio installeren
+        run: npm install cheerio
+
+      - name: Uitslagen onderzoeken
+        run: |
+          node --input-type=module <<'NODE'
+          import * as cheerio from "cheerio";
+
+          const urls = [
+            "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/uitslagen/",
+            "https://www.hollandsevelden.nl/wedstrijd/149135418/23-01-2027-zwaagwesteinde-onr/"
+          ];
+
+          for (const url of urls) {
+            console.log("\n================================");
+            console.log("PAGINA:", url);
+
+            try {
+              const response = await fetch(url, {
+                headers: {
+                  "User-Agent": "Mozilla/5.0 VVZ-Support"
+                }
+              });
+
+              console.log("HTTP STATUS:", response.status);
+
+              const html = await response.text();
+              const $ = cheerio.load(html);
+
+              console.log("TITEL:", $("title").text().trim());
+              console.log("KOP:", $("h1").first().text().trim());
+
+              console.log("\nVVZ-REGELS EN MOGELIJKE UITSLAGEN:");
+
+              $("tr").each((_, row) => {
+                const text = $(row).text().replace(/\s+/g, " ").trim();
+
+                if (/zwaagwesteinde/i.test(text)) {
+                  console.log("REGEL:", text);
+                }
+              });
+
+              console.log("\nSPORTSEVENT GEGEVENS:");
+
+              $('script[type="application/ld+json"]').each((_, el) => {
+                try {
+                  const data = JSON.parse($(el).text());
+                  const nodes = [
+                    ...(Array.isArray(data) ? data : [data]),
+                    ...(Array.isArray(data["@graph"]) ? data["@graph"] : [])
+                  ];
+
+                  for (const item of nodes) {
+                    const types = Array.isArray(item?.["@type"])
+                      ? item["@type"]
+                      : [item?.["@type"]];
+
+                    if (types.includes("SportsEvent")) {
+                      console.log(JSON.stringify(item, null, 2));
+                    }
+                  }
+                } catch {}
+              });
+
+              console.log("\nTEKST MET MOGELIJKE UITSLAG:");
+
+              const lines = $("body").text()
+                .split(/\n/)
+                .map(line => line.replace(/\s+/g, " ").trim())
+                .filter(Boolean);
+
+              for (const line of lines) {
+                if (/zwaagwesteinde|uitslag|afgelopen|gewonnen|gelijkspel/i.test(line)) {
+                  console.log(line);
+                }
+              }
+
+            } catch (error) {
+              console.log("FOUT:", error.message);
+            }
+          }
+          NODE
