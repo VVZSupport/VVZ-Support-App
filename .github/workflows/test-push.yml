@@ -1,4 +1,3 @@
-
 name: VVZ Support - Test pushmelding
 
 on:
@@ -41,20 +40,20 @@ jobs:
           MESSAGE_BODY: ${{ inputs.message_body }}
         run: |
           node --input-type=module <<'NODE'
-          import admin from "firebase-admin";
+          import { initializeApp, cert } from "firebase-admin/app";
+          import { getFirestore } from "firebase-admin/firestore";
+          import { getMessaging } from "firebase-admin/messaging";
 
           try {
-            if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-              throw new Error("FIREBASE_SERVICE_ACCOUNT ontbreekt in GitHub Secrets.");
-            }
+            const serviceAccount = JSON.parse(
+              process.env.FIREBASE_SERVICE_ACCOUNT
+            );
 
-            const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-
-            admin.initializeApp({
-              credential: admin.credential.cert(serviceAccount)
+            initializeApp({
+              credential: cert(serviceAccount)
             });
 
-            const db = admin.firestore();
+            const db = getFirestore();
             const snapshot = await db.collection("devices").get();
 
             const tokens = snapshot.docs
@@ -64,11 +63,10 @@ jobs:
             console.log("Gevonden toestellen:", tokens.length);
 
             if (tokens.length === 0) {
-              console.log("Geen geregistreerde toestellen gevonden.");
-              process.exit(0);
+              throw new Error("Geen geregistreerde toestellen gevonden.");
             }
 
-            const result = await admin.messaging().sendEachForMulticast({
+            const result = await getMessaging().sendEachForMulticast({
               tokens,
               notification: {
                 title: process.env.MESSAGE_TITLE,
@@ -86,9 +84,11 @@ jobs:
               }
             });
 
+            if (result.failureCount > 0) {
+              throw new Error("Een of meer meldingen konden niet worden verstuurd.");
+            }
           } catch (error) {
             console.error("Firebase-fout:", error.code || "", error.message || error);
             process.exit(1);
           }
           NODE
-
