@@ -459,7 +459,6 @@ jobs:
               const stateRef = db.collection("settings").doc("results-monitor");
               const state = await stateRef.get();
 
-              // Eerste controle: bestaande uitslagen onthouden
               if (!state.exists) {
                 await stateRef.set({
                   results,
@@ -512,11 +511,16 @@ jobs:
               console.log("Uitslagcontrole succesvol afgerond.");
             }
 
-            // Alle automatische controles uitvoeren
+            // ALLE AUTOMATISCHE CONTROLES UITVOEREN
             await checkNews();
             await checkAgenda();
             await checkMatches();
+
+            console.log("TEST: uitslagencontrole wordt nu gestart");
+
             await checkResults();
+
+            console.log("TEST: alle controles zijn afgerond");
 
           } catch (error) {
             console.error("Fout:", error.code || "", error.message || error);
