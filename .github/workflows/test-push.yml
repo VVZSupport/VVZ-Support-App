@@ -46,7 +46,7 @@ jobs:
       - name: Benodigde pakketten installeren
         run: npm install firebase-admin cheerio
 
-      - name: Nieuws controleren en meldingen versturen
+      - name: Nieuws en agenda controleren
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           EVENT_NAME: ${{ github.event_name }}
@@ -107,7 +107,7 @@ jobs:
               }
             }
 
-            // Handmatige test via GitHub Actions
+            // Handmatige test blijft beschikbaar
             if (process.env.EVENT_NAME === "workflow_dispatch") {
               await sendToCategory(
                 process.env.CATEGORY,
@@ -118,94 +118,165 @@ jobs:
               process.exit(0);
             }
 
-            // Automatische controle van de officiële nieuwspagina
-            const pageUrl = "https://www.vvzwaagwesteinde.nl/nieuws";
-            const response = await fetch(pageUrl);
+            // NIEUWS controleren
+            async function checkNews() {
+              const pageUrl = "https://www.vvzwaagwesteinde.nl/nieuws";
+              const response = await fetch(pageUrl);
 
-            if (!response.ok) {
-              throw new Error("Nieuwspagina niet bereikbaar: " + response.status);
-            }
-
-            const html = await response.text();
-            const $ = cheerio.load(html);
-
-            const articles = [];
-
-            $("a[href]").each((_, element) => {
-              const text = $(element).text().replace(/\s+/g, " ").trim();
-              const href = $(element).attr("href");
-
-              if (
-                href &&
-                /^Nieuws\s*\|/i.test(text) &&
-                href.includes("/nieuws/")
-              ) {
-                const url = new URL(href, pageUrl).href;
-
-                if (!articles.some(article => article.url === url)) {
-                  articles.push({ title: text, url });
-                }
+              if (!response.ok) {
+                throw new Error("Nieuwspagina niet bereikbaar: " + response.status);
               }
-            });
 
-            if (articles.length === 0) {
-              throw new Error("Geen nieuwsartikelen gevonden. Controle nodig.");
+              const $ = cheerio.load(await response.text());
+              const articles = [];
+
+              $("a[href]").each((_, element) => {
+                const title = $(element).text().replace(/\s+/g, " ").trim();
+                const href = $(element).attr("href");
+
+                if (href && /^Nieuws\s*\|/i.test(title) && href.includes("/nieuws/")) {
+                  const url = new URL(href, pageUrl).href;
+                  if (!articles.some(item => item.url === url)) {
+                    articles.push({ title, url });
+                  }
+                }
+              });
+
+              if (articles.length === 0) {
+                throw new Error("Geen nieuwsartikelen gevonden.");
+              }
+
+              const stateRef = db.collection("settings").doc("news-monitor");
+              const state = await stateRef.get();
+              const newest = articles[0];
+
+              if (!state.exists) {
+                await stateRef.set({
+                  lastSeenUrl: newest.url,
+                  updatedAt: new Date().toISOString()
+                });
+                console.log("Eerste nieuwscontrole opgeslagen.");
+                return;
+              }
+
+              const position = articles.findIndex(
+                item => item.url === state.data().lastSeenUrl
+              );
+
+              if (position === -1) {
+                console.log("Bekend nieuwsbericht niet gevonden; controlepunt behouden.");
+                return;
+              }
+
+              const newArticles = articles.slice(0, position);
+
+              for (const article of [...newArticles].reverse()) {
+                await sendToCategory(
+                  "nieuws",
+                  "Nieuw nieuws van VVZ!",
+                  article.title.replace(/^Nieuws\s*\|\s*/i, ""),
+                  article.url
+                );
+              }
+
+              if (newArticles.length > 0) {
+                await stateRef.set({
+                  lastSeenUrl: newest.url,
+                  updatedAt: new Date().toISOString()
+                });
+              }
+
+              console.log("Nieuwscontrole afgerond. Nieuwe berichten:", newArticles.length);
             }
 
-            console.log("Nieuwsartikelen gevonden:", articles.length);
+            // AGENDA controleren
+            async function checkAgenda() {
+              const pageUrl = "https://www.vvzwaagwesteinde.nl/agenda";
+              const response = await fetch(pageUrl);
 
-            const stateRef = db.collection("settings").doc("news-monitor");
-            const state = await stateRef.get();
+              if (!response.ok) {
+                throw new Error("Agendapagina niet bereikbaar: " + response.status);
+              }
 
-            const newest = articles[0];
+              const $ = cheerio.load(await response.text());
+              const events = [];
 
-            // Eerste keer: alleen de huidige stand opslaan.
-            // Zo ontvangen supporters geen oude nieuwsberichten.
-            if (!state.exists) {
+              $("a[href]").each((_, element) => {
+                const href = $(element).attr("href");
+                if (!href) return;
+
+                const url = new URL(href, pageUrl);
+                if (!/^\/agenda\/[0-9a-f-]{36}\/?$/i.test(url.pathname)) return;
+
+                if (!events.some(item => item.url === url.href)) {
+                  events.push({
+                    url: url.href,
+                    fallbackTitle: $(element).text().replace(/\s+/g, " ").trim()
+                  });
+                }
+              });
+
+              if (events.length === 0) {
+                throw new Error("Geen agenda-items gevonden.");
+              }
+
+              console.log("Agenda-items gevonden:", events.length);
+
+              const stateRef = db.collection("settings").doc("agenda-monitor");
+              const state = await stateRef.get();
+
+              // Eerste keer: bestaande evenementen alleen onthouden
+              if (!state.exists) {
+                await stateRef.set({
+                  knownUrls: events.map(item => item.url),
+                  updatedAt: new Date().toISOString()
+                });
+
+                console.log("Eerste agenda-controle opgeslagen. Geen oude meldingen verstuurd.");
+                return;
+              }
+
+              const knownUrls = new Set(state.data().knownUrls || []);
+              const newEvents = events.filter(item => !knownUrls.has(item.url));
+
+              console.log("Nieuwe agenda-items:", newEvents.length);
+
+              for (const event of newEvents) {
+                let title = event.fallbackTitle;
+
+                // Haal de duidelijke titel op van de detailpagina
+                const detailResponse = await fetch(event.url);
+
+                if (detailResponse.ok) {
+                  const detailHtml = await detailResponse.text();
+                  const detailPage = cheerio.load(detailHtml);
+                  const heading = detailPage("h1").first().text().trim();
+
+                  if (heading) title = heading;
+                }
+
+                await sendToCategory(
+                  "agenda",
+                  "Nieuwe activiteit bij VVZ!",
+                  title.slice(0, 180),
+                  event.url
+                );
+              }
+
+              const updatedUrls = [
+                ...new Set([...knownUrls, ...events.map(item => item.url)])
+              ].slice(-1000);
+
               await stateRef.set({
-                lastSeenUrl: newest.url,
+                knownUrls: updatedUrls,
                 updatedAt: new Date().toISOString()
               });
 
-              console.log("Eerste controle afgerond. Huidig nieuws opgeslagen.");
-              process.exit(0);
+              console.log("Agendacontrole succesvol afgerond.");
             }
 
-            const lastSeenUrl = state.data().lastSeenUrl;
-            const position = articles.findIndex(
-              article => article.url === lastSeenUrl
-            );
-
-            if (position === -1) {
-              console.log("Laatste bekende bericht niet op de pagina gevonden.");
-              console.log("Geen meldingen verstuurd; controlepunt behouden.");
-              process.exit(0);
-            }
-
-            const newArticles = articles.slice(0, position);
-
-            if (newArticles.length === 0) {
-              console.log("Geen nieuw nieuws.");
-              process.exit(0);
-            }
-
-            console.log("Nieuwe nieuwsberichten:", newArticles.length);
-
-            for (const article of [...newArticles].reverse()) {
-              await sendToCategory(
-                "nieuws",
-                "Nieuw nieuws van VVZ!",
-                article.title.replace(/^Nieuws\s*\|\s*/i, ""),
-                article.url
-              );
-            }
-
-            await stateRef.set({
-              lastSeenUrl: newest.url,
-              updatedAt: new Date().toISOString()
-            });
-
-            console.log("Nieuwscontrole succesvol afgerond.");
+            await checkNews();
+            await checkAgenda();
 
           } catch (error) {
             console.error("Fout:", error.code || "", error.message || error);
