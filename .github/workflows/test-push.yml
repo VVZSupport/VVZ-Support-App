@@ -70,6 +70,9 @@ jobs:
             const db = getFirestore();
             const messaging = getMessaging();
 
+            // Gegevens voor het homepage-overzicht
+            const homepageData = {};
+
             // Websites opnieuw proberen bij tijdelijke storingen
             async function fetchWithRetry(url, options = {}, attempts = 3) {
               let lastError;
@@ -181,6 +184,12 @@ jobs:
               const stateRef = db.collection("settings").doc("news-monitor");
               const state = await stateRef.get();
               const newest = articles[0];
+
+              // Nieuwste nieuwsbericht voor de homepage
+              homepageData.news = {
+                title: newest.title.replace(/^Nieuws\s*\|\s*/i, ""),
+                url: newest.url
+              };
 
               if (!state.exists) {
                 await stateRef.set({
@@ -367,6 +376,24 @@ jobs:
                 throw new Error("Geen VVZ-wedstrijden uitgelezen.");
               }
 
+              // Eerstvolgende toekomstige wedstrijd voor de homepage
+              const upcomingMatches = Object.entries(matches)
+                .filter(([url, match]) =>
+                  Number.isFinite(Date.parse(match.startDate)) &&
+                  Date.parse(match.startDate) >= Date.now()
+                )
+                .sort((a, b) =>
+                  Date.parse(a[1].startDate) - Date.parse(b[1].startDate)
+                );
+
+              homepageData.nextMatch = upcomingMatches.length > 0
+                ? {
+                    name: upcomingMatches[0][1].name,
+                    startDate: upcomingMatches[0][1].startDate,
+                    url: upcomingMatches[0][0]
+                  }
+                : null;
+
               const stateRef = db.collection("settings").doc("matches-monitor");
               const state = await stateRef.get();
 
@@ -468,6 +495,16 @@ jobs:
                 throw new Error("Geen VVZ-uitslagen gevonden.");
               }
 
+              // Eerste uitslag in het overzicht voor de homepage
+              const latestResult = Object.values(results)[0];
+
+              homepageData.latestResult = {
+                home: latestResult.home,
+                away: latestResult.away,
+                score: latestResult.score,
+                url: latestResult.url
+              };
+
               const stateRef = db.collection("settings").doc("results-monitor");
               const state = await stateRef.get();
 
@@ -530,6 +567,18 @@ jobs:
             await runCheck("Agendacontrole", checkAgenda);
             await runCheck("Wedstrijdcontrole", checkMatches);
             await runCheck("Uitslagencontrole", checkResults);
+
+            // Homepagegegevens veilig opslaan in het openbare document
+            if (Object.keys(homepageData).length > 0) {
+              await db.doc("public/homepage").set({
+                ...homepageData,
+                updatedAt: new Date().toISOString()
+              }, { merge: true });
+
+              console.log("Homepagegegevens bijgewerkt:", Object.keys(homepageData).join(", "));
+            } else {
+              console.log("Geen nieuwe homepagegegevens om op te slaan.");
+            }
 
             console.log("Alle beschikbare controles zijn uitgevoerd.");
 
