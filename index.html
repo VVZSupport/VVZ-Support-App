@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="nl">
 <head>
@@ -22,6 +23,41 @@
       <p>Het laatste nieuws, wedstrijden en supportersinformatie op één plek.</p>
       <a class="primary-button" href="#wedstrijden">Bekijk wedstrijden <span>→</span></a>
       <div class="hero-ball" aria-hidden="true">⚽</div>
+    </section>
+
+    <!-- NIEUW: ACTUEEL VVZ-OVERZICHT -->
+    <section class="section" id="home-overview">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ALTIJD OP DE HOOGTE</p>
+          <h2>VVZ vandaag</h2>
+        </div>
+      </div>
+
+      <div class="home-overview-grid">
+        <article class="empty-card home-info-card">
+          <div class="home-info-icon" aria-hidden="true">⚽</div>
+          <p class="eyebrow">EERSTVOLGENDE WEDSTRIJD</p>
+          <strong id="homeNextMatch">Wedstrijdgegevens worden geladen...</strong>
+          <p id="homeNextMatchDate" class="muted"></p>
+          <a id="homeNextMatchLink" class="home-card-link" href="#wedstrijden">Bekijk programma →</a>
+        </article>
+
+        <article class="empty-card home-info-card">
+          <div class="home-info-icon" aria-hidden="true">🏆</div>
+          <p class="eyebrow">LAATSTE UITSLAG</p>
+          <strong id="homeLatestResult">Uitslag wordt geladen...</strong>
+          <p id="homeLatestResultScore" class="muted"></p>
+          <a id="homeLatestResultLink" class="home-card-link" href="#wedstrijden">Bekijk uitslagen →</a>
+        </article>
+
+        <article class="empty-card home-info-card">
+          <div class="home-info-icon" aria-hidden="true">📰</div>
+          <p class="eyebrow">LAATSTE NIEUWS</p>
+          <strong id="homeLatestNews">Nieuws wordt geladen...</strong>
+          <a id="homeLatestNewsLink" class="home-card-link" href="https://www.vvzwaagwesteinde.nl/nieuws" target="_blank" rel="noopener">Lees het nieuws →</a>
+        </article>
+      </div>
     </section>
 
     <section class="section" id="nieuws">
