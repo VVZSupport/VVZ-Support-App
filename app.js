@@ -13,6 +13,7 @@ import {
   getFirestore,
   doc,
   setDoc,
+  getDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
@@ -25,7 +26,7 @@ const firebaseConfig = {
   appId: "1:64817598943:web:17f7064f000c8a8d0bb46a"
 };
 
-const VAPID_KEY = "BFV5v1Laz1SaX3yGW5ZyL9l44FnMFPWtkxGI6CVNL65-OCFZ277nw-BmRAO-J-dUGMj5ZrF0rSCX4FXKjRF7FA4";
+const VAPID_KEY = "BFV5v1Laz1SaX3yGW5ZyL9l44FnMFPWtkxGI6CVNL65-OCFZ277nw-BmRA-O-J-dUGMj5ZrF0rSCX4FXKjRF7FA4";
 
 const toast = document.getElementById("toast");
 const statusEl = document.getElementById("notificationStatus");
@@ -120,6 +121,117 @@ function showTokenTools(token) {
   if (field) field.value = token;
 }
 
+// Homepagegegevens ophalen uit Firebase
+function setHomepageLink(id, url, fallback) {
+  const link = document.getElementById(id);
+  if (!link) return;
+
+  try {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.protocol !== "https:") throw new Error("Ongeldige link");
+
+    link.href = parsedUrl.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  } catch (error) {
+    link.href = fallback;
+    link.removeAttribute("target");
+    link.removeAttribute("rel");
+  }
+}
+
+function formatMatchDate(dateValue) {
+  if (!dateValue) return "";
+
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("nl-NL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+async function loadHomepage() {
+  if (!firestore) return;
+
+  try {
+    const snapshot = await getDoc(doc(firestore, "public", "homepage"));
+
+    if (!snapshot.exists()) {
+      console.warn("Er zijn nog geen homepagegegevens in Firebase.");
+      return;
+    }
+
+    const data = snapshot.data();
+
+    // Eerstvolgende wedstrijd
+    const nextMatch = data.nextMatch;
+    const matchTitle = document.getElementById("homeNextMatch");
+    const matchDate = document.getElementById("homeNextMatchDate");
+
+    if (matchTitle) {
+      matchTitle.textContent = nextMatch?.name || "Er staat nog geen wedstrijd gepland.";
+    }
+
+    if (matchDate) {
+      matchDate.textContent = nextMatch?.startDate
+        ? formatMatchDate(nextMatch.startDate)
+        : "";
+    }
+
+    setHomepageLink(
+      "homeNextMatchLink",
+      nextMatch?.url,
+      "#wedstrijden"
+    );
+
+    // Laatste uitslag
+    const result = data.latestResult;
+    const resultTitle = document.getElementById("homeLatestResult");
+    const resultScore = document.getElementById("homeLatestResultScore");
+
+    if (resultTitle) {
+      resultTitle.textContent = result
+        ? `${result.home} - ${result.away}`
+        : "Nog geen uitslag beschikbaar.";
+    }
+
+    if (resultScore) {
+      resultScore.textContent = result?.score || "";
+    }
+
+    setHomepageLink(
+      "homeLatestResultLink",
+      result?.url,
+      "#wedstrijden"
+    );
+
+    // Laatste nieuwsbericht
+    const news = data.news;
+    const newsTitle = document.getElementById("homeLatestNews");
+
+    if (newsTitle) {
+      newsTitle.textContent = news?.title || "Geen nieuwsbericht beschikbaar.";
+    }
+
+    setHomepageLink(
+      "homeLatestNewsLink",
+      news?.url,
+      "https://www.vvzwaagwesteinde.nl/nieuws"
+    );
+
+    console.log("VVZ Support homepagegegevens geladen.");
+  } catch (error) {
+    console.error("Homepagegegevens laden mislukt:", error);
+  }
+}
+
 let firebaseMessaging = null;
 let firebaseAuth = null;
 let firestore = null;
@@ -135,6 +247,8 @@ try {
     const body = payload?.notification?.body || "Er is een nieuw bericht.";
     showToast(`${title}: ${body}`);
   });
+
+  loadHomepage();
 } catch (error) {
   console.error("Firebase kon niet worden gestart:", error);
 }
@@ -274,4 +388,3 @@ if ("serviceWorker" in navigator) {
       .catch(error => console.warn("Service worker registratie mislukt:", error));
   });
 }
-
