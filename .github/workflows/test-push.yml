@@ -70,6 +70,42 @@ jobs:
             const db = getFirestore();
             const messaging = getMessaging();
 
+            // Websites opnieuw proberen bij tijdelijke storingen
+            async function fetchWithRetry(url, options = {}, attempts = 3) {
+              let lastError;
+
+              for (let attempt = 1; attempt <= attempts; attempt++) {
+                try {
+                  const response = await fetch(url, {
+                    ...options,
+                    signal: AbortSignal.timeout(20000)
+                  });
+
+                  if (response.ok) return response;
+
+                  lastError = new Error(`HTTP ${response.status}`);
+
+                  if (![408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524].includes(response.status)) {
+                    throw lastError;
+                  }
+                } catch (error) {
+                  lastError = error;
+                }
+
+                console.log(`Poging ${attempt} mislukt voor ${url}`);
+
+                if (attempt < attempts) {
+                  await new Promise(resolve =>
+                    setTimeout(resolve, attempt * 3000)
+                  );
+                }
+              }
+
+              throw new Error(
+                `Website na ${attempts} pogingen niet bereikbaar: ${url}. ${lastError?.message}`
+              );
+            }
+
             async function sendToCategory(category, title, body, link) {
               const snapshot = await db.collection("devices").get();
 
@@ -107,7 +143,7 @@ jobs:
               }
             }
 
-            // Handmatige test blijft beschikbaar
+            // Handmatige test
             if (process.env.EVENT_NAME === "workflow_dispatch") {
               await sendToCategory(
                 process.env.CATEGORY,
@@ -121,11 +157,7 @@ jobs:
             // NIEUWS controleren
             async function checkNews() {
               const pageUrl = "https://www.vvzwaagwesteinde.nl/nieuws";
-              const response = await fetch(pageUrl);
-
-              if (!response.ok) {
-                throw new Error("Nieuwspagina niet bereikbaar: " + response.status);
-              }
+              const response = await fetchWithRetry(pageUrl);
 
               const $ = cheerio.load(await response.text());
               const articles = [];
@@ -192,11 +224,7 @@ jobs:
             // AGENDA controleren
             async function checkAgenda() {
               const pageUrl = "https://www.vvzwaagwesteinde.nl/agenda";
-              const response = await fetch(pageUrl);
-
-              if (!response.ok) {
-                throw new Error("Agendapagina niet bereikbaar: " + response.status);
-              }
+              const response = await fetchWithRetry(pageUrl);
 
               const $ = cheerio.load(await response.text());
               const events = [];
@@ -242,14 +270,15 @@ jobs:
 
               for (const event of newEvents) {
                 let title = event.fallbackTitle;
-                const detailResponse = await fetch(event.url);
 
-                if (detailResponse.ok) {
-                  const detailHtml = await detailResponse.text();
-                  const detailPage = cheerio.load(detailHtml);
+                try {
+                  const detailResponse = await fetchWithRetry(event.url);
+                  const detailPage = cheerio.load(await detailResponse.text());
                   const heading = detailPage("h1").first().text().trim();
 
                   if (heading) title = heading;
+                } catch (error) {
+                  console.log("Agendadetail niet bereikbaar; titel uit overzicht gebruikt:", error.message);
                 }
 
                 await sendToCategory(
@@ -277,11 +306,7 @@ jobs:
               const pageUrl =
                 "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/programma/";
 
-              const response = await fetch(pageUrl);
-              if (!response.ok) {
-                throw new Error("Programmapagina niet bereikbaar: " + response.status);
-              }
-
+              const response = await fetchWithRetry(pageUrl);
               const $ = cheerio.load(await response.text());
               const matchUrls = new Set();
 
@@ -306,11 +331,7 @@ jobs:
               const matches = {};
 
               for (const url of matchUrls) {
-                const detailResponse = await fetch(url);
-                if (!detailResponse.ok) {
-                  throw new Error("Wedstrijdpagina niet bereikbaar: " + url);
-                }
-
+                const detailResponse = await fetchWithRetry(url);
                 const detail = cheerio.load(await detailResponse.text());
                 let event = null;
 
@@ -354,9 +375,7 @@ jobs:
                   matches,
                   updatedAt: new Date().toISOString()
                 });
-                console.log(
-                  "Eerste wedstrijdcontrole opgeslagen. Geen meldingen verstuurd."
-                );
+                console.log("Eerste wedstrijdcontrole opgeslagen. Geen meldingen verstuurd.");
                 console.log("VVZ-wedstrijden gevonden:", Object.keys(matches).length);
                 return;
               }
@@ -396,10 +415,7 @@ jobs:
                 updatedAt: new Date().toISOString()
               });
 
-              console.log(
-                "Wedstrijdcontrole afgerond. VVZ-wedstrijden:",
-                Object.keys(matches).length
-              );
+              console.log("Wedstrijdcontrole afgerond. VVZ-wedstrijden:", Object.keys(matches).length);
             }
 
             // UITSLAGEN VAN VVZ CONTROLEREN
@@ -407,15 +423,11 @@ jobs:
               const pageUrl =
                 "https://www.hollandsevelden.nl/competities/2026-2027/noord/za/3c/uitslagen/";
 
-              const response = await fetch(pageUrl, {
+              const response = await fetchWithRetry(pageUrl, {
                 headers: {
                   "User-Agent": "Mozilla/5.0 VVZ-Support"
                 }
               });
-
-              if (!response.ok) {
-                throw new Error("Uitslagenpagina niet bereikbaar: " + response.status);
-              }
 
               const $ = cheerio.load(await response.text());
               const results = {};
@@ -465,9 +477,7 @@ jobs:
                   updatedAt: new Date().toISOString()
                 });
 
-                console.log(
-                  "Eerste uitslagcontrole opgeslagen. Geen oude meldingen verstuurd."
-                );
+                console.log("Eerste uitslagcontrole opgeslagen. Geen oude meldingen verstuurd.");
                 return;
               }
 
@@ -484,12 +494,7 @@ jobs:
                     result.url
                   );
 
-                  console.log(
-                    "Nieuwe uitslag:",
-                    result.home,
-                    result.score,
-                    result.away
-                  );
+                  console.log("Nieuwe uitslag:", result.home, result.score, result.away);
 
                 } else if (oldResult.score !== result.score) {
                   await sendToCategory(
@@ -511,16 +516,22 @@ jobs:
               console.log("Uitslagcontrole succesvol afgerond.");
             }
 
-            // ALLE AUTOMATISCHE CONTROLES UITVOEREN
-            await checkNews();
-            await checkAgenda();
-            await checkMatches();
+            // CONTROLES ONAFHANKELIJK UITVOEREN
+            async function runCheck(name, check) {
+              try {
+                await check();
+              } catch (error) {
+                console.error(`${name} mislukt:`, error.message || error);
+                console.log(`${name}: wordt bij de volgende controle opnieuw geprobeerd.`);
+              }
+            }
 
-            console.log("TEST: uitslagencontrole wordt nu gestart");
+            await runCheck("Nieuwscontrole", checkNews);
+            await runCheck("Agendacontrole", checkAgenda);
+            await runCheck("Wedstrijdcontrole", checkMatches);
+            await runCheck("Uitslagencontrole", checkResults);
 
-            await checkResults();
-
-            console.log("TEST: alle controles zijn afgerond");
+            console.log("Alle beschikbare controles zijn uitgevoerd.");
 
           } catch (error) {
             console.error("Fout:", error.code || "", error.message || error);
