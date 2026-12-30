@@ -25,7 +25,7 @@
       <div class="hero-ball" aria-hidden="true">⚽</div>
     </section>
 
-    <!-- NIEUW: ACTUEEL VVZ-OVERZICHT -->
+    <!-- ACTUEEL VVZ-OVERZICHT -->
     <section class="section" id="home-overview">
       <div class="section-heading">
         <div>
@@ -61,7 +61,10 @@
     </section>
 
     <section class="section" id="nieuws">
-      <div class="section-heading"><div><p class="eyebrow">BLIJF OP DE HOOGTE</p><h2>Nieuws</h2></div><a href="https://www.vvzwaagwesteinde.nl/nieuws" target="_blank" rel="noopener">Alles bekijken ↗</a></div>
+      <div class="section-heading">
+        <div><p class="eyebrow">BLIJF OP DE HOOGTE</p><h2>Nieuws</h2></div>
+        <a href="https://www.vvzwaagwesteinde.nl/nieuws" target="_blank" rel="noopener">Alles bekijken ↗</a>
+      </div>
       <div class="empty-card embed-card">
         <div class="card-intro"><b>Het laatste clubnieuws</b><p>Nieuwsberichten, voorbeschouwingen en wedstrijdverslagen van VV Zwaagwesteinde.</p></div>
         <iframe src="https://www.vvzwaagwesteinde.nl/nieuws" title="Laatste nieuws van VV Zwaagwesteinde" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
@@ -129,7 +132,7 @@
           <label class="notification-option"><span><strong>🎙️ Podcast</strong><small>Nieuwe afleveringen</small></span><input type="checkbox" data-category="podcast" checked></label>
         </div>
         <button class="primary-button full-button" id="enableNotifications" type="button">Meldingen inschakelen op dit toestel</button>
-        <p id="notificationStatus" class="status-message" role="status" aria-live="polite">Pushmeldingen moeten nog aan een pushdienst worden gekoppeld. Je categorievoorkeuren kun je alvast instellen.</p>
+        <p id="notificationStatus" class="status-message" role="status" aria-live="polite">Je pushmeldingen zijn klaar om te gebruiken. Schakel meldingen in op dit toestel en kies welke VVZ-updates je wilt ontvangen.</p>
         <button class="secondary-button full-button" id="testNotification" type="button">Testmelding op dit toestel</button>
       </div>
     </section>
@@ -141,6 +144,7 @@
         <a class="primary-button" href="https://www.facebook.com/share/1A96SPoVmM/?mibextid=wwXIfr" target="_blank" rel="noopener">Naar Facebook ↗</a>
       </div>
     </section>
+
     <section class="section" id="instagram">
       <div class="section-heading"><div><p class="eyebrow">VOLG ONS</p><h2>Instagram</h2></div></div>
       <div class="empty-card content-card social-card">
@@ -150,6 +154,7 @@
     </section>
 
     <section class="section" id="steun"><h2>Steun de club</h2><p class="muted">Binnenkort vind je hier manieren om de club te steunen.</p></section>
+
     <section class="section" id="standen">
       <div class="section-heading"><div><p class="eyebrow">COMPETITIE 2026–2027</p><h2>Standen</h2></div></div>
       <div class="empty-card embed-card">
@@ -157,12 +162,14 @@
         <iframe class="tall-frame" src="https://embed.hollandsevelden.nl/competities/2026-2027/noord/za/3c/" title="Actuele ranglijst – zaterdag 3C Noord 2026-2027" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </section>
+
     <section class="section" id="podcast">
       <div class="section-heading"><div><p class="eyebrow">LUISTER MEE</p><h2>VVZ Podcast</h2></div><a href="https://open.spotify.com/show/4TARp6dfSL615jHCoAvgm9" target="_blank" rel="noopener">Open in Spotify ↗</a></div>
       <div class="empty-card content-card"><p>Luister hier naar de afleveringen van de VVZ Podcast.</p>
         <iframe class="spotify-frame" src="https://open.spotify.com/embed/show/4TARp6dfSL615jHCoAvgm9?utm_source=generator" title="VVZ Podcast op Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </section>
+
     <section class="section" id="contact"><h2>Contact</h2><p class="muted">Voeg hier het officiële contactadres van VVZ Support toe.</p></section>
   </main>
 
@@ -172,6 +179,7 @@
     <a href="#meldingen"><span>🔔</span>Meldingen</a>
     <a href="#contact"><span>☰</span>Instellingen</a>
   </nav>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="app.js"></script>
 </body>
