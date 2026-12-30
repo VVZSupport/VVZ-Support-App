@@ -73,18 +73,42 @@
     </section>
 
     <section class="section" id="wedstrijden">
-      <div class="section-heading"><div><p class="eyebrow">VOORUITKIJKEN</p><h2>Wedstrijden</h2></div></div>
+      <div class="section-heading">
+        <div><p class="eyebrow">VOORUITKIJKEN</p><h2>Wedstrijden</h2></div>
+      </div>
       <div class="empty-card embed-card">
         <div class="card-intro"><b>Programma &amp; uitslagen</b><p>Bekijk het actuele wedstrijdprogramma en de uitslagen van de competitie.</p></div>
         <iframe class="tall-frame" src="https://embed.hollandsevelden.nl/competities/2026-2027/noord/za/3c/" title="Wedstrijdprogramma en uitslagen – zaterdag 3C Noord 2026-2027" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </section>
 
+    <!-- NIEUW: LIVE WEDSTRIJDEN VOOR SUPPORTERS -->
+    <section class="section" id="live-wedstrijd">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">VOLG VVZ OP DE VOET</p>
+          <h2>Live wedstrijd</h2>
+        </div>
+      </div>
+
+      <div class="empty-card content-card">
+        <div class="big-emoji" aria-hidden="true">⚽</div>
+        <b>Het live wedstrijdverslag</b>
+        <p class="muted">Volg hier straks de tussenstand, doelpunten, kaarten, wissels en andere gebeurtenissen tijdens de wedstrijd.</p>
+        <div id="liveMatchesList" aria-live="polite">
+          <p class="muted">Er zijn op dit moment nog geen live wedstrijdverslagen beschikbaar.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="menu">
-      <div class="section-heading"><div><p class="eyebrow">ONTDEK VVZ SUPPORT</p><h2>Snel naar</h2></div></div>
+      <div class="section-heading">
+        <div><p class="eyebrow">ONTDEK VVZ SUPPORT</p><h2>Snel naar</h2></div>
+      </div>
       <div class="menu-grid">
         <a class="menu-tile" href="#nieuws"><span>📰</span>Nieuws</a>
         <a class="menu-tile" href="#wedstrijden"><span>⚽</span>Wedstrijden</a>
+        <a class="menu-tile" href="#live-wedstrijd"><span>🔴</span>Live wedstrijd</a>
         <a class="menu-tile" href="#agenda"><span>🗓️</span>Agenda</a>
         <a class="menu-tile" href="#fotos"><span>📸</span>Foto’s &amp; video’s</a>
         <a class="menu-tile" href="#facebook"><span>📘</span>Facebook</a>
@@ -93,11 +117,75 @@
         <a class="menu-tile" href="#standen"><span>📊</span>Standen</a>
         <a class="menu-tile" href="#podcast"><span>🎙️</span>Podcast</a>
         <a class="menu-tile" href="#contact"><span>✉️</span>Contact</a>
+        <a class="menu-tile" href="#beheer"><span>🔐</span>Beheerder</a>
+      </div>
+    </section>
+
+    <!-- NIEUW: BEHEERDERSLOGIN -->
+    <section class="section" id="beheer">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ALLEEN VOOR AANGEWEZEN BEHEERDERS</p>
+          <h2>Beheerder</h2>
+        </div>
+      </div>
+
+      <div class="empty-card content-card">
+        <div class="big-emoji" aria-hidden="true">🔐</div>
+        <b>VVZ Support Live beheren</b>
+        <p class="muted">Log in met je persoonlijke beheerdersaccount om live wedstrijden te beheren.</p>
+
+        <div id="adminLoginPanel">
+          <form id="adminLoginForm">
+            <label for="adminEmail">E-mailadres</label>
+            <input
+              type="email"
+              id="adminEmail"
+              name="email"
+              autocomplete="username"
+              placeholder="Jouw e-mailadres"
+              required
+            >
+
+            <label for="adminPassword">Wachtwoord</label>
+            <input
+              type="password"
+              id="adminPassword"
+              name="password"
+              autocomplete="current-password"
+              placeholder="Jouw wachtwoord"
+              required
+            >
+
+            <button class="primary-button full-button" id="adminLoginButton" type="submit">
+              Inloggen
+            </button>
+          </form>
+          <p id="adminLoginStatus" class="status-message" role="status" aria-live="polite">
+            Log in met je toegewezen beheerdersaccount.
+          </p>
+        </div>
+
+        <div id="adminPanel" hidden>
+          <p id="adminWelcome" class="status-message" role="status"></p>
+
+          <div id="adminMatchManagement">
+            <h3>Wedstrijdbeheer</h3>
+            <p class="muted">Hier kun je straks een wedstrijd starten en gebeurtenissen toevoegen.</p>
+          </div>
+
+          <button class="secondary-button full-button" id="adminLogoutButton" type="button">
+            Uitloggen
+          </button>
+        </div>
       </div>
     </section>
 
     <section class="section" id="agenda">
-      <div class="section-heading"><div><p class="eyebrow">WAT SPEELT ER BIJ VVZ?</p><h2>Agenda</h2></div><a href="https://www.vvzwaagwesteinde.nl/agenda" target="_blank" rel="noopener">Volledige agenda ↗</a></div>
+      <div class="section-heading">
+        <div><p class="eyebrow">WAT SPEELT ER BIJ VVZ?</p><h2>Agenda</h2></div>
+        <a href="https://www.vvzwaagwesteinde.nl/agenda" target="_blank" rel="noopener">Volledige agenda ↗</a>
+      </div>
       <div class="empty-card embed-card">
         <div class="card-intro"><b>Clubactiviteiten &amp; evenementen</b><p>Bekijk de actuele activiteiten, supportersavonden en evenementen van VV Zwaagwesteinde.</p></div>
         <iframe class="agenda-frame" src="https://www.vvzwaagwesteinde.nl/agenda" title="Agenda van VV Zwaagwesteinde" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
