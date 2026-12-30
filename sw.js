@@ -1,80 +1,66 @@
 
-/* Firebase pushmeldingen voor VVZ Support */
+const CACHE = "vvz-support-v7";
 
-importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
-
-firebase.initializeApp({
-  apiKey: "AIzaSyC_4JVD5kI9hyl18OLWcsPNdDKwDp3Mr00",
-  authDomain: "vvz-support.firebaseapp.com",
-  projectId: "vvz-support",
-  storageBucket: "vvz-support.firebasestorage.app",
-  messagingSenderId: "64817598943",
-  appId: "1:64817598943:web:17f7064f000c8a8d0bb46a"
-});
-
-const messaging = firebase.messaging();
-
-messaging.onBackgroundMessage(payload => {
-  console.log("VVZ Support push ontvangen:", payload);
-});
-
-self.addEventListener("notificationclick", event => {
-  event.notification.close();
-  event.waitUntil((async () => {
-    const windows = await self.clients.matchAll({
-      type: "window",
-      includeUncontrolled: true
-    });
-
-    for (const client of windows) {
-      if ("focus" in client) {
-        await client.focus();
-        return;
-      }
-    }
-
-    await self.clients.openWindow("./");
-  })());
-});
-
-const CACHE = "vvz-support-v6";
-
-const FILES = [
+const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./VVZ%20Logo.png",
+  "./IMG_7449.png",
+  "./IMG_7450.png",
+  "./IMG_7451.png",
+  "./IMG_7452.png",
+  "./IMG_7453.png",
+  "./IMG_7454.png",
+  "./IMG_7455.png",
+  "./IMG_7456.png",
+  "./IMG_7457.png",
+  "./IMG_7458.png",
+  "./IMG_7459.png",
+  "./IMG_7460.png",
+  "./IMG_7461.png"
 ];
 
-self.addEventListener("install", event => {
+self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(FILES))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE).then((cache) =>
+      cache.addAll(FILES_TO_CACHE)
+    )
   );
+
+  self.skipWaiting();
 });
 
-self.addEventListener("activate", event => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(key => key !== CACHE)
-          .map(key => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames
+          .filter((name) => name !== CACHE)
+          .map((name) => caches.delete(name))
+      )
+    )
   );
+
+  self.clients.claim();
 });
 
-self.addEventListener("fetch", event => {
+self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-
   event.respondWith(
-    caches.match(event.request)
-      .then(cached => cached || fetch(event.request))
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => {
+            cache.put(event.request, copy);
+          });
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
