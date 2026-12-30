@@ -467,35 +467,124 @@ document.getElementById("adminLogoutButton")?.addEventListener("click", async ()
   }
 });
 
-/* Controleer bij iedere Firebase-login de beheerdersrol */
+/* =====================================================
+   UITGEBREIDE CONTROLE BEHEERDERSRECHTEN
+===================================================== */
+
+let adminCheckVersion = 0;
+
 if (firebaseAuth) {
   onAuthStateChanged(firebaseAuth, async user => {
+    const currentCheck = ++adminCheckVersion;
+
     isAdmin = false;
 
+    console.log("====================================");
+    console.log("CONTROLE FIREBASE-BEHEERDERSACCOUNT");
+    console.log("====================================");
+
     if (!user) {
+      console.log("Er is geen gebruiker ingelogd.");
+
       showAdminState(null);
+      setLoginStatus("Log in met je beheerdersaccount.");
+
+      return;
+    }
+
+    console.log("Firebase UID:", user.uid);
+    console.log("E-mailadres:", user.email);
+    console.log("Is anoniem:", user.isAnonymous);
+    console.log("Firebase-project:", firebaseConfig.projectId);
+
+    if (user.isAnonymous) {
+      console.warn("Dit is een anoniem account, geen beheerdersaccount.");
+
+      setLoginStatus(
+        "Je bent anoniem ingelogd. Log in met je beheerdersaccount."
+      );
+
+      showAdminState(user);
       return;
     }
 
     try {
-      const adminDoc = await getDoc(doc(firestore, "Admins", user.uid));
+      const adminRef = doc(firestore, "Admins", user.uid);
+      const adminDoc = await getDoc(adminRef);
 
-      if (adminDoc.exists()) {
-        const role = adminDoc.data().Role;
-        isAdmin = role === "Owner" || role === "Admin";
+      // Controleer of dit nog steeds de meest recente login is.
+      if (
+        currentCheck !== adminCheckVersion ||
+        firebaseAuth.currentUser?.uid !== user.uid
+      ) {
+        console.log("Oudere controle overgeslagen.");
+        return;
       }
+
+      console.log("Admin-document bestaat:", adminDoc.exists());
+
+      if (!adminDoc.exists()) {
+        console.error(
+          "Geen beheerdersdocument gevonden voor UID:",
+          user.uid
+        );
+
+        setLoginStatus(
+          "Geen beheerdersdocument gevonden. Controleer de document-ID in Firestore."
+        );
+
+        showAdminState(user);
+        return;
+      }
+
+      const adminData = adminDoc.data();
+      const role = adminData.Role;
+
+      console.log("Admin-documentgegevens:", adminData);
+      console.log("Role-waarde:", role);
+      console.log("Type Role:", typeof role);
+
+      isAdmin = role === "Owner" || role === "Admin";
 
       if (isAdmin) {
-        setLoginStatus("");
+        console.log("BEHEERDERSRECHTEN BEVESTIGD.");
+        setLoginStatus("Beheerdersrechten bevestigd.");
       } else {
-        setLoginStatus("Dit account heeft geen beheerdersrechten.");
+        console.error(
+          "De gebruiker heeft geen geldige beheerdersrol.",
+          role
+        );
+
+        setLoginStatus(
+          "Geen beheerdersrechten gevonden. Controleer de Role-waarde in Firestore."
+        );
       }
+
     } catch (error) {
-      console.error("Controleren beheerdersrechten mislukt:", error);
-      setLoginStatus("De beheerdersrechten konden niet worden gecontroleerd.");
+      console.error(
+        "FOUT BIJ CONTROLEREN BEHEERDERSRECHTEN:",
+        error
+      );
+
+      console.error("Foutcode:", error.code);
+      console.error("Foutmelding:", error.message);
+
+      if (currentCheck === adminCheckVersion) {
+        isAdmin = false;
+
+        setLoginStatus(
+          "Firebase-fout bij controleren beheerdersrechten: " +
+          (error.code || error.message)
+        );
+      }
     }
 
-    showAdminState(user);
+    if (
+      currentCheck === adminCheckVersion &&
+      firebaseAuth.currentUser?.uid === user.uid
+    ) {
+      showAdminState(user);
+    }
   });
 }
 
