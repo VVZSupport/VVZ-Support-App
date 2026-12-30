@@ -500,9 +500,21 @@ if (firebaseAuth) {
       return;
     }
 
-    try {
-      const adminRef = doc(firestore, "Admins", user.uid);
-      const adminDoc = await getDoc(adminRef);
+    const adminRef = doc(firestore, "Admins", user.uid);
+
+console.log("Firestore project:", firestore.app.options.projectId);
+
+console.log("Firestore database:", firestore.app.options.databaseId);
+
+console.log("Gezocht document:", adminRef.path);
+
+console.log("Ingelogde UID:", user.uid);
+
+const adminDoc = await getDoc(adminRef);
+
+console.log("Document bestaat:", adminDoc.exists());
+
+console.log("Documentgegevens:", adminDoc.data());
 
       if (
         currentCheck !== adminCheckVersion ||
