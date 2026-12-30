@@ -444,9 +444,11 @@ if (loginForm) {
     } catch (error) {
       console.error("Inloggen mislukt:", error);
 
-      setLoginStatus(
-        "Inloggen is niet gelukt. Controleer je e-mailadres en wachtwoord."
-      );
+      console.error("Firebase login fout:", error.code, error.message);
+
+setLoginStatus(
+  "Inloggen mislukt: " + error.code + " - " + error.message
+);
     } finally {
       if (button) {
         button.disabled = false;
