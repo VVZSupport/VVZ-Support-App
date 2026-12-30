@@ -528,9 +528,11 @@ if (firebaseAuth) {
           "Geen beheerdersdocument gevonden voor UID:",
           user.uid
         );
-
-        setLoginStatus(
-          "Geen beheerdersdocument gevonden. Controleer de document-ID in Firestore."
+setLoginStatus(
+  "Geen beheerdersdocument gevonden. UID: " + user.uid +
+  " | Project: " + firebaseConfig.projectId
+);
+        
         );
 
         showAdminState(user);
