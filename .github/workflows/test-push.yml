@@ -185,7 +185,6 @@ jobs:
               const state = await stateRef.get();
               const newest = articles[0];
 
-              // Nieuwste nieuwsbericht voor de homepage
               homepageData.news = {
                 title: newest.title.replace(/^Nieuws\s*\|\s*/i, ""),
                 url: newest.url
@@ -337,6 +336,33 @@ jobs:
                 throw new Error("Geen VVZ-wedstrijdlinks gevonden.");
               }
 
+              // Teamnamen uit de JSON-LD-gegevens halen
+              function getTeamName(team) {
+                if (typeof team === "string") {
+                  return team.trim();
+                }
+
+                if (Array.isArray(team)) {
+                  for (const item of team) {
+                    const name = getTeamName(item);
+                    if (name) return name;
+                  }
+                  return "";
+                }
+
+                if (team && typeof team === "object") {
+                  if (typeof team.name === "string") {
+                    return team.name.trim();
+                  }
+
+                  if (team.name && typeof team.name === "object") {
+                    return getTeamName(team.name);
+                  }
+                }
+
+                return "";
+              }
+
               const matches = {};
 
               for (const url of matchUrls) {
@@ -366,9 +392,31 @@ jobs:
 
                 if (!/zwaagwesteinde/i.test(event.name)) continue;
 
+                const homeTeamName = getTeamName(event.homeTeam);
+                const awayTeamName = getTeamName(event.awayTeam);
+
+                const isHome = /zwaagwesteinde/i.test(homeTeamName);
+                const isAway = /zwaagwesteinde/i.test(awayTeamName);
+
+                const opponent = isHome
+                  ? awayTeamName
+                  : isAway
+                    ? homeTeamName
+                    : "";
+
+                const venueType = isHome
+                  ? "Thuiswedstrijd"
+                  : isAway
+                    ? "Uitwedstrijd"
+                    : "Locatie onbekend";
+
                 matches[url] = {
                   name: event.name,
-                  startDate: event.startDate
+                  startDate: event.startDate,
+                  homeTeam: homeTeamName,
+                  awayTeam: awayTeamName,
+                  opponent,
+                  venueType
                 };
               }
 
@@ -388,9 +436,15 @@ jobs:
 
               homepageData.nextMatch = upcomingMatches.length > 0
                 ? {
-                    name: upcomingMatches[0][1].name,
+                    name: upcomingMatches[0][1].opponent
+                      ? `${upcomingMatches[0][1].venueType}: ${upcomingMatches[0][1].opponent}`
+                      : upcomingMatches[0][1].name,
                     startDate: upcomingMatches[0][1].startDate,
-                    url: upcomingMatches[0][0]
+                    url: upcomingMatches[0][0],
+                    homeTeam: upcomingMatches[0][1].homeTeam,
+                    awayTeam: upcomingMatches[0][1].awayTeam,
+                    opponent: upcomingMatches[0][1].opponent,
+                    venueType: upcomingMatches[0][1].venueType
                   }
                 : null;
 
