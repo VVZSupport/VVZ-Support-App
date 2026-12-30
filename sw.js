@@ -1,11 +1,11 @@
 
-const CACHE = "vvz-support-v7";
+const CACHE = "vvz-support-v8";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./style.css",
-  "./app.js",
+  "./app.js?v=2",
   "./manifest.webmanifest",
   "./VVZ%20Logo.png",
   "./IMG_7449.png",
