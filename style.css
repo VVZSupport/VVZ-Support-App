@@ -167,3 +167,183 @@ main{max-width:760px;margin:0 auto;padding:0 15px}
   .home-team-logo-box{width:64px;height:64px}
   .home-team-center{min-width:28px;font-size:.72rem}
 }
+
+/* =========================================
+   VVZ SUPPORT - LIVE WEDSTRIJDEN
+========================================= */
+
+.live-match-card,
+.admin-match-card {
+  background: #fff;
+  border: 1px solid #e1e6e2;
+  border-radius: 14px;
+  padding: 18px;
+  margin: 14px 0;
+  color: #17231b;
+}
+
+.live-match-status {
+  display: inline-block;
+  background: #dff3e5;
+  color: #176b36;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 6px 11px;
+  border-radius: 20px;
+  margin-bottom: 14px;
+}
+
+.live-match-score {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  margin: 12px 0 20px;
+}
+
+.live-match-score strong {
+  font-size: 15px;
+}
+
+.live-score {
+  font-size: 27px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.live-event-list {
+  border-top: 1px solid #e5e9e6;
+  margin-top: 10px;
+}
+
+.live-event-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.live-event-minute {
+  min-width: 35px;
+  color: #24743c;
+}
+
+.live-event-description {
+  font-size: 14px;
+}
+
+.muted {
+  color: #737d75;
+  font-size: 14px;
+}
+
+/* =========================================
+   VVZ SUPPORT - BEHEERDERSGEDEELTE
+========================================= */
+
+#adminLoginPanel,
+#adminPanel {
+  background: #fff;
+  color: #17231b;
+  border-radius: 14px;
+  padding: 20px;
+  margin: 16px 0;
+  border: 1px solid #e1e6e2;
+}
+
+#adminLoginPanel label,
+#adminPanel label {
+  display: block;
+  font-weight: 700;
+  margin: 12px 0 6px;
+}
+
+#adminLoginPanel input,
+#adminPanel input,
+#adminPanel select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cbd4cd;
+  border-radius: 8px;
+  font: inherit;
+  background: #fff;
+  color: #17231b;
+}
+
+#adminLoginPanel button,
+#adminPanel button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #176b36;
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+#adminLoginPanel button:disabled,
+#adminPanel button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.full-button {
+  width: 100%;
+}
+
+.status-message {
+  font-size: 14px;
+  margin-top: 10px;
+}
+
+.admin-match-card {
+  border-left: 4px solid #24743c;
+}
+
+.admin-match-card h4 {
+  margin-top: 0;
+}
+
+.admin-match-score {
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.admin-event-form {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e9e6;
+}
+
+.admin-event-form input,
+.admin-event-form select {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 480px) {
+  .live-match-card,
+  .admin-match-card,
+  #adminLoginPanel,
+  #adminPanel {
+    padding: 14px;
+  }
+
+  .live-match-score {
+    gap: 6px;
+  }
+
+  .live-match-score strong {
+    font-size: 13px;
+  }
+
+  .live-score {
+    font-size: 23px;
+  }
+}
