@@ -479,16 +479,9 @@ if (firebaseAuth) {
 
     isAdmin = false;
 
-    console.log("====================================");
-    console.log("CONTROLE FIREBASE-BEHEERDERSACCOUNT");
-    console.log("====================================");
-
     if (!user) {
-      console.log("Er is geen gebruiker ingelogd.");
-
       showAdminState(null);
       setLoginStatus("Log in met je beheerdersaccount.");
-
       return;
     }
 
@@ -498,12 +491,9 @@ if (firebaseAuth) {
     console.log("Firebase-project:", firebaseConfig.projectId);
 
     if (user.isAnonymous) {
-      console.warn("Dit is een anoniem account, geen beheerdersaccount.");
-
       setLoginStatus(
         "Je bent anoniem ingelogd. Log in met je beheerdersaccount."
       );
-
       showAdminState(user);
       return;
     }
@@ -512,27 +502,21 @@ if (firebaseAuth) {
       const adminRef = doc(firestore, "Admins", user.uid);
       const adminDoc = await getDoc(adminRef);
 
-      // Controleer of dit nog steeds de meest recente login is.
       if (
         currentCheck !== adminCheckVersion ||
         firebaseAuth.currentUser?.uid !== user.uid
       ) {
-        console.log("Oudere controle overgeslagen.");
         return;
       }
 
       console.log("Admin-document bestaat:", adminDoc.exists());
 
       if (!adminDoc.exists()) {
-        console.error(
-          "Geen beheerdersdocument gevonden voor UID:",
-          user.uid
-        );
-setLoginStatus(
-  "Geen beheerdersdocument gevonden. UID: " + user.uid +
-  " | Project: " + firebaseConfig.projectId
-);
-        
+        console.error("Geen beheerdersdocument gevonden voor UID:", user.uid);
+
+        setLoginStatus(
+          "Geen beheerdersdocument gevonden. UID: " + user.uid +
+          " | Project: " + firebaseConfig.projectId
         );
 
         showAdminState(user);
@@ -549,25 +533,15 @@ setLoginStatus(
       isAdmin = role === "Owner" || role === "Admin";
 
       if (isAdmin) {
-        console.log("BEHEERDERSRECHTEN BEVESTIGD.");
         setLoginStatus("Beheerdersrechten bevestigd.");
       } else {
-        console.error(
-          "De gebruiker heeft geen geldige beheerdersrol.",
-          role
-        );
-
         setLoginStatus(
           "Geen beheerdersrechten gevonden. Controleer de Role-waarde in Firestore."
         );
       }
 
     } catch (error) {
-      console.error(
-        "FOUT BIJ CONTROLEREN BEHEERDERSRECHTEN:",
-        error
-      );
-
+      console.error("FOUT BIJ CONTROLEREN BEHEERDERSRECHTEN:", error);
       console.error("Foutcode:", error.code);
       console.error("Foutmelding:", error.message);
 
@@ -1078,10 +1052,6 @@ document.getElementById("enableNotifications")?.addEventListener("click", async 
     const registration = await navigator.serviceWorker.register("./sw.js");
     await navigator.serviceWorker.ready;
 
-    /*
-      Alleen anoniem aanmelden als er nog geen gebruiker is.
-      Zo blijft een ingelogde beheerder ingelogd.
-    */
     if (!firebaseAuth.currentUser) {
       await signInAnonymously(firebaseAuth);
     }
