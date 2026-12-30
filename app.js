@@ -1,20 +1,32 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+
 import {
   getMessaging,
   getToken,
   onMessage
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging.js";
+
 import {
   getAuth,
-  signInAnonymously
+  signInAnonymously,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+
 import {
   getFirestore,
   doc,
   setDoc,
   getDoc,
-  serverTimestamp
+  serverTimestamp,
+  collection,
+  addDoc,
+  onSnapshot,
+  updateDoc,
+  arrayUnion,
+  increment
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -31,10 +43,14 @@ const VAPID_KEY = "BFV5v1Laz1SaX3yGW5ZyL9l44FnMFPWtkxGI6CVNL65-OCFZ277nw-BmRA-O-
 const toast = document.getElementById("toast");
 const statusEl = document.getElementById("notificationStatus");
 const categoryInputs = [...document.querySelectorAll("[data-category]")];
+
 const STORAGE_KEY = "vvz-notification-categories";
 const TOKEN_KEY = "vvz-fcm-registration-token";
 
-/* Logo's van de clubs uit de competitie */
+/* =====================================================
+   CLUBLOGO'S
+===================================================== */
+
 const CLUB_LOGOS = [
   { name: "VV Zwaagwesteinde", aliases: ["zwaagwesteinde"], src: "./VVZ%20Logo.png" },
   { name: "VV Drachten", aliases: ["drachten"], src: "./IMG_7449.png" },
@@ -158,11 +174,16 @@ function renderMatchup(containerId, homeName, awayName, centerText) {
   container.append(homeSide, center, awaySide);
 }
 
-/* Algemene meldingsfuncties */
+/* =====================================================
+   ALGEMENE FUNCTIES
+===================================================== */
+
 function showToast(message) {
   if (!toast) return;
+
   toast.textContent = message;
   toast.classList.add("show");
+
   window.setTimeout(() => toast.classList.remove("show"), 2800);
 }
 
@@ -173,6 +194,7 @@ function setStatus(message) {
 function readPreferences() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+
     if (saved && typeof saved === "object") {
       categoryInputs.forEach(input => {
         if (typeof saved[input.dataset.category] === "boolean") {
@@ -187,9 +209,11 @@ function readPreferences() {
 
 function getPreferences() {
   const prefs = {};
+
   categoryInputs.forEach(input => {
     prefs[input.dataset.category] = input.checked;
   });
+
   return prefs;
 }
 
@@ -202,6 +226,658 @@ function savePreferences() {
 
   saveDeviceData();
 }
+
+/* =====================================================
+   FIREBASE INITIALISEREN
+===================================================== */
+
+let firebaseMessaging = null;
+let firebaseAuth = null;
+let firestore = null;
+let isAdmin = false;
+let liveMatches = [];
+
+try {
+  const app = initializeApp(firebaseConfig);
+
+  firebaseMessaging = getMessaging(app);
+  firebaseAuth = getAuth(app);
+  firestore = getFirestore(app);
+
+  onMessage(firebaseMessaging, payload => {
+    const title = payload?.notification?.title || "VVZ Support";
+    const body = payload?.notification?.body || "Er is een nieuw bericht.";
+
+    showToast(`${title}: ${body}`);
+  });
+
+  loadHomepage();
+  startLiveMatchListener();
+} catch (error) {
+  console.error("Firebase kon niet worden gestart:", error);
+}
+
+/* =====================================================
+   HOMEPAGEGEGEVENS
+===================================================== */
+
+function setHomepageLink(id, url, fallback) {
+  const link = document.getElementById(id);
+  if (!link) return;
+
+  try {
+    const parsedUrl = new URL(url);
+
+    if (parsedUrl.protocol !== "https:") {
+      throw new Error("Ongeldige link");
+    }
+
+    link.href = parsedUrl.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  } catch (error) {
+    link.href = fallback;
+    link.removeAttribute("target");
+    link.removeAttribute("rel");
+  }
+}
+
+function formatMatchDate(dateValue) {
+  if (!dateValue) return "";
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return new Intl.DateTimeFormat("nl-NL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+async function loadHomepage() {
+  if (!firestore) return;
+
+  try {
+    const snapshot = await getDoc(doc(firestore, "public", "homepage"));
+
+    if (!snapshot.exists()) {
+      console.warn("Er zijn nog geen homepagegegevens in Firebase.");
+      return;
+    }
+
+    const data = snapshot.data();
+
+    const nextMatch = data.nextMatch;
+    const matchTitle = document.getElementById("homeNextMatch");
+    const matchDate = document.getElementById("homeNextMatchDate");
+
+    if (matchTitle) {
+      matchTitle.textContent = nextMatch?.name || "Er staat nog geen wedstrijd gepland.";
+    }
+
+    if (matchDate) {
+      matchDate.textContent = nextMatch?.startDate
+        ? formatMatchDate(nextMatch.startDate)
+        : "";
+    }
+
+    if (nextMatch?.homeTeam || nextMatch?.awayTeam) {
+      renderMatchup(
+        "homeNextMatchLogos",
+        nextMatch.homeTeam,
+        nextMatch.awayTeam,
+        "VS"
+      );
+    }
+
+    setHomepageLink("homeNextMatchLink", nextMatch?.url, "#wedstrijden");
+
+    const result = data.latestResult;
+    const resultTitle = document.getElementById("homeLatestResult");
+    const resultScore = document.getElementById("homeLatestResultScore");
+
+    if (resultTitle) {
+      resultTitle.textContent = result
+        ? `${result.home} - ${result.away}`
+        : "Nog geen uitslag beschikbaar.";
+    }
+
+    if (resultScore) {
+      resultScore.textContent = result?.score || "";
+    }
+
+    if (result?.home || result?.away) {
+      renderMatchup(
+        "homeLatestResultLogos",
+        result.home,
+        result.away,
+        result.score || "-"
+      );
+    }
+
+    setHomepageLink("homeLatestResultLink", result?.url, "#wedstrijden");
+
+    const news = data.news;
+    const newsTitle = document.getElementById("homeLatestNews");
+
+    if (newsTitle) {
+      newsTitle.textContent = news?.title || "Geen nieuwsbericht beschikbaar.";
+    }
+
+    setHomepageLink(
+      "homeLatestNewsLink",
+      news?.url,
+      "https://www.vvzwaagwesteinde.nl/nieuws"
+    );
+
+    console.log("VVZ Support homepagegegevens geladen.");
+  } catch (error) {
+    console.error("Homepagegegevens laden mislukt:", error);
+  }
+}
+
+/* =====================================================
+   BEHEERDERSLOGIN EN ROLCONTROLE
+===================================================== */
+
+const loginForm = document.getElementById("adminLoginForm");
+const loginPanel = document.getElementById("adminLoginPanel");
+const adminPanel = document.getElementById("adminPanel");
+const loginStatus = document.getElementById("adminLoginStatus");
+const adminWelcome = document.getElementById("adminWelcome");
+
+function setLoginStatus(message) {
+  if (loginStatus) loginStatus.textContent = message;
+}
+
+function showAdminState(user) {
+  if (loginPanel) loginPanel.hidden = isAdmin;
+  if (adminPanel) adminPanel.hidden = !isAdmin;
+
+  if (isAdmin && user) {
+    if (adminWelcome) {
+      adminWelcome.textContent = `Je bent ingelogd als ${user.email}.`;
+    }
+
+    setLoginStatus("");
+    renderAdminMatchManagement();
+  } else {
+    const management = document.getElementById("adminMatchManagement");
+
+    if (management) management.replaceChildren();
+  }
+}
+
+if (loginForm) {
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!firebaseAuth) {
+      setLoginStatus("Firebase is niet beschikbaar.");
+      return;
+    }
+
+    const email = document.getElementById("adminEmail")?.value.trim();
+    const password = document.getElementById("adminPassword")?.value;
+
+    if (!email || !password) {
+      setLoginStatus("Vul je e-mailadres en wachtwoord in.");
+      return;
+    }
+
+    const button = document.getElementById("adminLoginButton");
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Bezig met inloggen...";
+    }
+
+    try {
+      await signInWithEmailAndPassword(firebaseAuth, email, password);
+      loginForm.reset();
+    } catch (error) {
+      console.error("Inloggen mislukt:", error);
+
+      setLoginStatus(
+        "Inloggen is niet gelukt. Controleer je e-mailadres en wachtwoord."
+      );
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Inloggen";
+      }
+    }
+  });
+}
+
+document.getElementById("adminLogoutButton")?.addEventListener("click", async () => {
+  try {
+    await signOut(firebaseAuth);
+    isAdmin = false;
+    showToast("Je bent uitgelogd.");
+  } catch (error) {
+    console.error("Uitloggen mislukt:", error);
+    showToast("Uitloggen is niet gelukt.");
+  }
+});
+
+/* Controleer bij iedere Firebase-login de beheerdersrol */
+if (firebaseAuth) {
+  onAuthStateChanged(firebaseAuth, async user => {
+    isAdmin = false;
+
+    if (!user) {
+      showAdminState(null);
+      return;
+    }
+
+    try {
+      const adminDoc = await getDoc(doc(firestore, "Admins", user.uid));
+
+      if (adminDoc.exists()) {
+        const role = adminDoc.data().Role;
+        isAdmin = role === "Owner" || role === "Admin";
+      }
+
+      if (isAdmin) {
+        setLoginStatus("");
+      } else {
+        setLoginStatus("Dit account heeft geen beheerdersrechten.");
+      }
+    } catch (error) {
+      console.error("Controleren beheerdersrechten mislukt:", error);
+      setLoginStatus("De beheerdersrechten konden niet worden gecontroleerd.");
+    }
+
+    showAdminState(user);
+  });
+}
+
+/* =====================================================
+   LIVE WEDSTRIJDEN - SUPPORTERS
+===================================================== */
+
+function createTextElement(tag, className, text) {
+  const element = document.createElement(tag);
+
+  if (className) element.className = className;
+  element.textContent = text || "";
+
+  return element;
+}
+
+function getStatusLabel(status) {
+  const labels = {
+    live: "LIVE",
+    halftime: "RUST",
+    secondhalf: "TWEEDE HELFT",
+    finished: "AFGELOPEN"
+  };
+
+  return labels[status] || "WEDSTRIJD";
+}
+
+function getEventLabel(event) {
+  const labels = {
+    "goal-home": "⚽ Doelpunt thuisploeg",
+    "goal-away": "⚽ Doelpunt uitploeg",
+    yellow: "🟨 Gele kaart",
+    red: "🟥 Rode kaart",
+    substitution: "🔄 Wissel",
+    text: "📢 Wedstrijdbericht",
+    halftime: "⏸️ Rust",
+    secondhalf: "▶️ Tweede helft",
+    finished: "🏁 Einde wedstrijd"
+  };
+
+  return labels[event.type] || "Wedstrijdgebeurtenis";
+}
+
+function renderLiveMatches() {
+  const container = document.getElementById("liveMatchesList");
+  if (!container) return;
+
+  container.replaceChildren();
+
+  if (!liveMatches.length) {
+    container.appendChild(
+      createTextElement(
+        "p",
+        "muted",
+        "Er zijn op dit moment nog geen live wedstrijdverslagen beschikbaar."
+      )
+    );
+    return;
+  }
+
+  liveMatches.forEach(match => {
+    const card = document.createElement("article");
+    card.className = "live-match-card";
+
+    const status = createTextElement(
+      "span",
+      "live-match-status",
+      getStatusLabel(match.status)
+    );
+
+    const teams = document.createElement("div");
+    teams.className = "live-match-score";
+
+    teams.append(
+      createTextElement("strong", "", match.homeTeam || "Thuisploeg"),
+      createTextElement(
+        "span",
+        "live-score",
+        `${match.homeScore || 0} - ${match.awayScore || 0}`
+      ),
+      createTextElement("strong", "", match.awayTeam || "Uitploeg")
+    );
+
+    const eventTitle = createTextElement("h3", "", "Wedstrijdverloop");
+    const eventList = document.createElement("div");
+    eventList.className = "live-event-list";
+
+    const events = Array.isArray(match.events) ? [...match.events] : [];
+    events.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    if (!events.length) {
+      eventList.appendChild(
+        createTextElement("p", "muted", "Er zijn nog geen gebeurtenissen geplaatst.")
+      );
+    } else {
+      events.forEach(event => {
+        const item = document.createElement("div");
+        item.className = "live-event-item";
+
+        const minute = event.minute ? `${event.minute}'` : "";
+
+        item.append(
+          createTextElement("strong", "live-event-minute", minute),
+          createTextElement(
+            "span",
+            "live-event-description",
+            `${getEventLabel(event)}${event.description ? " – " + event.description : ""}`
+          )
+        );
+
+        eventList.appendChild(item);
+      });
+    }
+
+    card.append(status, teams, eventTitle, eventList);
+    container.appendChild(card);
+  });
+}
+
+/* Live wijzigingen automatisch ophalen uit Firestore */
+function startLiveMatchListener() {
+  if (!firestore) return;
+
+  onSnapshot(
+    collection(firestore, "liveMatches"),
+    snapshot => {
+      liveMatches = snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }));
+
+      liveMatches.sort((a, b) => {
+        const aTime = a.updatedAt?.toMillis?.() || 0;
+        const bTime = b.updatedAt?.toMillis?.() || 0;
+        return bTime - aTime;
+      });
+
+      renderLiveMatches();
+
+      if (isAdmin) renderAdminMatchManagement();
+    },
+    error => {
+      console.error("Live wedstrijden ophalen mislukt:", error);
+
+      const container = document.getElementById("liveMatchesList");
+
+      if (container) {
+        container.textContent = "De live wedstrijden konden niet worden geladen.";
+      }
+    }
+  );
+}
+
+/* =====================================================
+   BEHEERDERSCHERM - WEDSTRIJD AANMAKEN
+===================================================== */
+
+function renderAdminMatchManagement() {
+  const container = document.getElementById("adminMatchManagement");
+
+  if (!container || !isAdmin) return;
+
+  container.replaceChildren();
+
+  const heading = createTextElement("h3", "", "Nieuwe live wedstrijd");
+  const form = document.createElement("form");
+  form.id = "createLiveMatchForm";
+
+  form.innerHTML = `
+    <label for="liveHomeTeam">Thuisploeg</label>
+    <input id="liveHomeTeam" type="text" required placeholder="Bijvoorbeeld VV Zwaagwesteinde">
+
+    <label for="liveAwayTeam">Uitploeg</label>
+    <input id="liveAwayTeam" type="text" required placeholder="Naam tegenstander">
+
+    <label for="liveMatchDate">Wedstrijddatum en tijd</label>
+    <input id="liveMatchDate" type="datetime-local">
+
+    <button class="primary-button full-button" type="submit">
+      Live wedstrijd aanmaken
+    </button>
+  `;
+
+  const message = createTextElement(
+    "p",
+    "status-message",
+    "Na het aanmaken kunnen supporters de wedstrijd hier volgen."
+  );
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!isAdmin || !firebaseAuth?.currentUser) {
+      showToast("Je hebt geen beheerdersrechten.");
+      return;
+    }
+
+    const homeTeam = document.getElementById("liveHomeTeam").value.trim();
+    const awayTeam = document.getElementById("liveAwayTeam").value.trim();
+    const matchDate = document.getElementById("liveMatchDate").value;
+
+    if (!homeTeam || !awayTeam) {
+      message.textContent = "Vul beide clubnamen in.";
+      return;
+    }
+
+    const submitButton = form.querySelector("button");
+    submitButton.disabled = true;
+    submitButton.textContent = "Wedstrijd aanmaken...";
+
+    try {
+      await addDoc(collection(firestore, "liveMatches"), {
+        homeTeam,
+        awayTeam,
+        matchDate: matchDate || "",
+        homeScore: 0,
+        awayScore: 0,
+        status: "live",
+        events: [],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+
+      form.reset();
+      message.textContent = "De live wedstrijd is aangemaakt.";
+      showToast("Live wedstrijd aangemaakt.");
+    } catch (error) {
+      console.error("Wedstrijd aanmaken mislukt:", error);
+      message.textContent = "Wedstrijd aanmaken is niet gelukt: " + error.message;
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Live wedstrijd aanmaken";
+    }
+  });
+
+  container.append(heading, form, message);
+
+  const activeHeading = createTextElement("h3", "", "Wedstrijden beheren");
+  container.appendChild(activeHeading);
+
+  if (!liveMatches.length) {
+    container.appendChild(
+      createTextElement("p", "muted", "Er zijn nog geen wedstrijden aangemaakt.")
+    );
+    return;
+  }
+
+  liveMatches.forEach(match => {
+    container.appendChild(createAdminMatchCard(match));
+  });
+}
+
+/* =====================================================
+   BEHEERDERSCHERM - GEBEURTENISSEN TOEVOEGEN
+===================================================== */
+
+function createAdminMatchCard(match) {
+  const card = document.createElement("div");
+  card.className = "admin-match-card";
+
+  const title = createTextElement(
+    "h4",
+    "",
+    `${match.homeTeam} – ${match.awayTeam}`
+  );
+
+  const score = createTextElement(
+    "p",
+    "admin-match-score",
+    `Stand: ${match.homeScore || 0} - ${match.awayScore || 0}`
+  );
+
+  const status = createTextElement(
+    "p",
+    "muted",
+    `Status: ${getStatusLabel(match.status)}`
+  );
+
+  const form = document.createElement("form");
+  form.className = "admin-event-form";
+
+  form.innerHTML = `
+    <label>Gebeurtenis</label>
+    <select class="event-type">
+      <option value="goal-home">Doelpunt thuisploeg</option>
+      <option value="goal-away">Doelpunt uitploeg</option>
+      <option value="yellow">Gele kaart</option>
+      <option value="red">Rode kaart</option>
+      <option value="substitution">Wissel</option>
+      <option value="text">Wedstrijdbericht</option>
+      <option value="halftime">Rust</option>
+      <option value="secondhalf">Tweede helft</option>
+      <option value="finished">Einde wedstrijd</option>
+    </select>
+
+    <label>Minuut</label>
+    <input class="event-minute" type="text" placeholder="Bijvoorbeeld 23">
+
+    <label>Toelichting (optioneel)</label>
+    <input class="event-description" type="text" placeholder="Naam speler of toelichting">
+
+    <button class="primary-button full-button" type="submit">
+      Gebeurtenis plaatsen
+    </button>
+  `;
+
+  const feedback = createTextElement("p", "status-message", "");
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!isAdmin || !firebaseAuth?.currentUser) {
+      feedback.textContent = "Je hebt geen beheerdersrechten.";
+      return;
+    }
+
+    const type = form.querySelector(".event-type").value;
+    const minute = form.querySelector(".event-minute").value.trim();
+    const description = form.querySelector(".event-description").value.trim();
+
+    const eventData = {
+      type,
+      minute,
+      description,
+      createdAt: Date.now()
+    };
+
+    const button = form.querySelector("button");
+    button.disabled = true;
+    button.textContent = "Bezig...";
+
+    try {
+      const changes = {
+        events: arrayUnion(eventData),
+        updatedAt: serverTimestamp()
+      };
+
+      if (type === "goal-home") {
+        changes.homeScore = increment(1);
+      }
+
+      if (type === "goal-away") {
+        changes.awayScore = increment(1);
+      }
+
+      if (type === "halftime") {
+        changes.status = "halftime";
+      }
+
+      if (type === "secondhalf") {
+        changes.status = "secondhalf";
+      }
+
+      if (type === "finished") {
+        changes.status = "finished";
+      }
+
+      await updateDoc(
+        doc(firestore, "liveMatches", match.id),
+        changes
+      );
+
+      form.reset();
+      feedback.textContent = "Gebeurtenis geplaatst.";
+      showToast("Wedstrijd bijgewerkt.");
+    } catch (error) {
+      console.error("Gebeurtenis plaatsen mislukt:", error);
+      feedback.textContent = "Opslaan mislukt: " + error.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Gebeurtenis plaatsen";
+    }
+  });
+
+  card.append(title, score, status, form, feedback);
+
+  return card;
+}
+
+/* =====================================================
+   PUSHMELDINGEN
+===================================================== */
 
 function showTokenTools(token) {
   let wrap = document.getElementById("fcmTokenTools");
@@ -247,156 +923,6 @@ function showTokenTools(token) {
   if (field) field.value = token;
 }
 
-/* Homepagegegevens ophalen uit Firebase */
-function setHomepageLink(id, url, fallback) {
-  const link = document.getElementById(id);
-  if (!link) return;
-
-  try {
-    const parsedUrl = new URL(url);
-    if (parsedUrl.protocol !== "https:") throw new Error("Ongeldige link");
-
-    link.href = parsedUrl.href;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-  } catch (error) {
-    link.href = fallback;
-    link.removeAttribute("target");
-    link.removeAttribute("rel");
-  }
-}
-
-function formatMatchDate(dateValue) {
-  if (!dateValue) return "";
-
-  const date = new Date(dateValue);
-  if (Number.isNaN(date.getTime())) return "";
-
-  return new Intl.DateTimeFormat("nl-NL", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false
-  }).format(date);
-}
-
-async function loadHomepage() {
-  if (!firestore) return;
-
-  try {
-    const snapshot = await getDoc(doc(firestore, "public", "homepage"));
-
-    if (!snapshot.exists()) {
-      console.warn("Er zijn nog geen homepagegegevens in Firebase.");
-      return;
-    }
-
-    const data = snapshot.data();
-
-    /* Eerstvolgende wedstrijd */
-    const nextMatch = data.nextMatch;
-    const matchTitle = document.getElementById("homeNextMatch");
-    const matchDate = document.getElementById("homeNextMatchDate");
-
-    if (matchTitle) {
-      matchTitle.textContent = nextMatch?.name || "Er staat nog geen wedstrijd gepland.";
-    }
-
-    if (matchDate) {
-      matchDate.textContent = nextMatch?.startDate
-        ? formatMatchDate(nextMatch.startDate)
-        : "";
-    }
-
-    if (nextMatch?.homeTeam || nextMatch?.awayTeam) {
-      renderMatchup(
-        "homeNextMatchLogos",
-        nextMatch.homeTeam,
-        nextMatch.awayTeam,
-        "VS"
-      );
-    }
-
-    setHomepageLink(
-      "homeNextMatchLink",
-      nextMatch?.url,
-      "#wedstrijden"
-    );
-
-    /* Laatste uitslag */
-    const result = data.latestResult;
-    const resultTitle = document.getElementById("homeLatestResult");
-    const resultScore = document.getElementById("homeLatestResultScore");
-
-    if (resultTitle) {
-      resultTitle.textContent = result
-        ? `${result.home} - ${result.away}`
-        : "Nog geen uitslag beschikbaar.";
-    }
-
-    if (resultScore) {
-      resultScore.textContent = result?.score || "";
-    }
-
-    if (result?.home || result?.away) {
-      renderMatchup(
-        "homeLatestResultLogos",
-        result.home,
-        result.away,
-        result.score || "-"
-      );
-    }
-
-    setHomepageLink(
-      "homeLatestResultLink",
-      result?.url,
-      "#wedstrijden"
-    );
-
-    /* Laatste nieuwsbericht */
-    const news = data.news;
-    const newsTitle = document.getElementById("homeLatestNews");
-
-    if (newsTitle) {
-      newsTitle.textContent = news?.title || "Geen nieuwsbericht beschikbaar.";
-    }
-
-    setHomepageLink(
-      "homeLatestNewsLink",
-      news?.url,
-      "https://www.vvzwaagwesteinde.nl/nieuws"
-    );
-
-    console.log("VVZ Support homepagegegevens geladen.");
-  } catch (error) {
-    console.error("Homepagegegevens laden mislukt:", error);
-  }
-}
-
-let firebaseMessaging = null;
-let firebaseAuth = null;
-let firestore = null;
-
-try {
-  const app = initializeApp(firebaseConfig);
-  firebaseMessaging = getMessaging(app);
-  firebaseAuth = getAuth(app);
-  firestore = getFirestore(app);
-
-  onMessage(firebaseMessaging, payload => {
-    const title = payload?.notification?.title || "VVZ Support";
-    const body = payload?.notification?.body || "Er is een nieuw bericht.";
-    showToast(`${title}: ${body}`);
-  });
-
-  loadHomepage();
-} catch (error) {
-  console.error("Firebase kon niet worden gestart:", error);
-}
-
 async function saveDeviceData() {
   if (!firebaseAuth?.currentUser || !firestore) return;
 
@@ -407,7 +933,7 @@ async function saveDeviceData() {
     await setDoc(
       doc(firestore, "devices", firebaseAuth.currentUser.uid),
       {
-        token: token,
+        token,
         categories: getPreferences(),
         updatedAt: serverTimestamp(),
         platform: "web"
@@ -461,7 +987,13 @@ document.getElementById("enableNotifications")?.addEventListener("click", async 
     const registration = await navigator.serviceWorker.register("./sw.js");
     await navigator.serviceWorker.ready;
 
-    await signInAnonymously(firebaseAuth);
+    /*
+      Alleen anoniem aanmelden als er nog geen gebruiker is.
+      Zo blijft een ingelogde beheerder ingelogd.
+    */
+    if (!firebaseAuth.currentUser) {
+      await signInAnonymously(firebaseAuth);
+    }
 
     const applicationServerKey = Uint8Array.from(
       atob(
@@ -526,6 +1058,10 @@ document.getElementById("testNotification")?.addEventListener("click", async () 
 document.getElementById("notifyBtn")?.addEventListener("click", () => {
   document.getElementById("meldingen")?.scrollIntoView({ behavior: "smooth" });
 });
+
+/* =====================================================
+   SERVICE WORKER
+===================================================== */
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
