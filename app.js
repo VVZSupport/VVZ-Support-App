@@ -421,6 +421,31 @@ function setLoginStatus(message) {
   if (loginStatus) {
     loginStatus.textContent = message;
   }
+
+  let diagnostic = document.getElementById("adminDiagnostic");
+
+  if (!diagnostic && loginStatus) {
+    diagnostic = document.createElement("pre");
+    diagnostic.id = "adminDiagnostic";
+
+    diagnostic.style.cssText = `
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: 12px;
+      margin-top: 12px;
+      border: 1px solid #999;
+      border-radius: 10px;
+      font-size: 13px;
+      background: #f5f5f5;
+      color: #222;
+    `;
+
+    loginStatus.insertAdjacentElement("afterend", diagnostic);
+  }
+
+  if (diagnostic) {
+    diagnostic.textContent = message;
+  }
 }
 
 function showAdminState(user) {
