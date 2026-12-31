@@ -345,7 +345,10 @@ main{max-width:760px;margin:0 auto;padding:0 15px}
 
   .live-score {
     font-size: 23px;
-    /* Zorg dat verborgen beheerderspanelen echt verborgen blijven */
+  }
+}
+
+/* Zorg dat verborgen beheerderspanelen echt verborgen blijven */
 #adminLoginPanel[hidden],
 #adminPanel[hidden] {
   display: none !important;
@@ -365,6 +368,4 @@ main{max-width:760px;margin:0 auto;padding:0 15px}
 
 #adminPanel .admin-match-card {
   margin-top: 16px;
-}
-  }
 }
