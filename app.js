@@ -1357,15 +1357,21 @@ try {
       console.log("Admin-document bestaat:", adminDoc.exists());
 
       if (!adminDoc.exists()) {
-        isAdmin = false;
+  isAdmin = false;
 
-        setLoginStatus(
-          "Geen beheerdersdocument gevonden. Controleer de UID in Firebase."
-        );
+  setLoginStatus(
+    `Geen beheerdersdocument gevonden. De app zoekt naar: ${user.uid} in ${adminRef.path}. Controleer of het document-ID exact overeenkomt.`
+  );
 
-        showAdminState(user);
-        return;
-      }
+  console.error("Beheerdersdocument niet gevonden:", {
+    ingelogdeUID: user.uid,
+    gezochtDocument: adminRef.path,
+    firebaseProject: firebaseConfig.projectId
+  });
+
+  showAdminState(user);
+  return;
+}
 
       const adminData = adminDoc.data();
       const role = adminData.Role;
