@@ -475,16 +475,55 @@ if (loginForm) {
       button.textContent = "Bezig met inloggen...";
     }
 
-    setLoginStatus("Je wordt ingelogd...");
+    setLoginStatus("Verbinding maken met Firebase...");
 
-    try {
-      await signInWithEmailAndPassword(
-        firebaseAuth,
-        email,
-        password
-      );
+let loginWatchdog = window.setTimeout(() => {
+  setLoginStatus(
+    "Firebase reageert niet op het inlogverzoek. Controleer je internetverbinding en Firebase Authentication."
+  );
+}, 15000);
 
-      loginForm.reset();
+try {
+  await signInWithEmailAndPassword(
+    firebaseAuth,
+    email,
+    password
+  );
+
+  loginForm.reset();
+
+  setLoginStatus(
+    "Inloggen gelukt. Beheerdersrechten worden gecontroleerd..."
+  );
+
+} catch (error) {
+  console.error("Inloggen mislukt:", error);
+
+  const messages = {
+    "auth/invalid-credential":
+      "E-mailadres of wachtwoord is niet juist.",
+    "auth/user-not-found":
+      "Dit beheerdersaccount bestaat niet.",
+    "auth/wrong-password":
+      "Het wachtwoord is niet juist.",
+    "auth/invalid-email":
+      "Het e-mailadres is ongeldig.",
+    "auth/too-many-requests":
+      "Te veel pogingen. Probeer het later opnieuw.",
+    "auth/network-request-failed":
+      "Geen verbinding met Firebase. Controleer je internet.",
+    "auth/unauthorized-domain":
+      "Dit domein is niet toegestaan in Firebase Authentication."
+  };
+
+  setLoginStatus(
+    messages[error.code] ||
+    `Inloggen mislukt: ${error.code || error.message}`
+  );
+
+} finally {
+  window.clearTimeout(loginWatchdog);
+}
 
     } catch (error) {
       console.error("Inloggen mislukt:", error);
