@@ -1505,10 +1505,7 @@ try {
     We kiezen nu expliciet de Firestore-database
     met de naam "(default)".
   */
-  firestore = getFirestore(
-    firebaseApp,
-    "(default)"
-  );
+  firestore = getFirestore(firebaseApp);
 
   console.log(
     "Firebase Auth en Firestore gestart.",
