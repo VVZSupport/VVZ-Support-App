@@ -1373,7 +1373,111 @@ try {
     en Firestore daadwerkelijk zijn geïnitialiseerd.
   */
 
-  onAuthStateChanged(firebaseAuth, async user => {
+   onAuthStateChanged(firebaseAuth, async user => {
+  const currentCheck = ++adminCheckVersion;
+
+  isAdmin = false;
+
+  if (!user) {
+    showAdminState(null);
+    setLoginStatus("Niet ingelogd. Log in met je beheerdersaccount.");
+    return;
+  }
+
+  const details = [
+    "FIREBASE-DIAGNOSE",
+    "Project: " + firebaseConfig.projectId,
+    "UID: " + user.uid,
+    "E-mail: " + (user.email || "Geen e-mailadres"),
+    "Anoniem: " + user.isAnonymous,
+    "Status: Ingelogd bij Firebase."
+  ];
+
+  console.log("Firebase gebruikersgegevens:", user);
+
+  if (user.isAnonymous) {
+    showAdminState(user);
+    setLoginStatus(
+      details.join("\n") +
+      "\n\nJe bent anoniem ingelogd. Gebruik je beheerdersaccount."
+    );
+    return;
+  }
+
+  showAdminState(user);
+
+  setLoginStatus(
+    details.join("\n") +
+    "\n\nStatus: Beheerdersdocument wordt opgehaald..."
+  );
+
+  const adminRef = doc(firestore, "Admins", user.uid);
+
+  details.push("Gezocht document: " + adminRef.path);
+
+  setLoginStatus(details.join("\n"));
+
+  try {
+    const timeout = new Promise((_, reject) => {
+      window.setTimeout(() => {
+        reject(new Error("TIMEOUT: Firestore reageert niet binnen 15 seconden."));
+      }, 15000);
+    });
+
+    const adminDoc = await Promise.race([
+      getDoc(adminRef),
+      timeout
+    ]);
+
+    if (
+      currentCheck !== adminCheckVersion ||
+      firebaseAuth.currentUser?.uid !== user.uid
+    ) {
+      return;
+    }
+
+    details.push("Document gevonden: " + adminDoc.exists());
+
+    if (!adminDoc.exists()) {
+      setLoginStatus(
+        details.join("\n") +
+        "\n\nFOUT: Het beheerdersdocument bestaat niet."
+      );
+      showAdminState(user);
+      return;
+    }
+
+    const adminData = adminDoc.data();
+    const role = adminData.Role;
+
+    details.push("Role: " + String(role));
+    details.push("Type Role: " + typeof role);
+
+    isAdmin = role === "Owner" || role === "Admin";
+
+    if (isAdmin) {
+      details.push("\nRESULTAAT: Beheerdersrechten bevestigd.");
+    } else {
+      details.push("\nFOUT: De beheerdersrol is niet Owner of Admin.");
+    }
+
+    setLoginStatus(details.join("\n"));
+    showAdminState(user);
+
+  } catch (error) {
+    console.error("Beheerderscontrole mislukt:", error);
+
+    if (currentCheck !== adminCheckVersion) return;
+
+    isAdmin = false;
+    showAdminState(user);
+
+    details.push("\nFOUTCODE: " + (error.code || "onbekend"));
+    details.push("FOUTMELDING: " + (error.message || String(error)));
+
+    setLoginStatus(details.join("\n"));
+  }
+});
     const currentCheck = ++adminCheckVersion;
 
     isAdmin = false;
