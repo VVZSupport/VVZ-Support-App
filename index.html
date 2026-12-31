@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174D35">
+  <meta name="description" content="VVZ Support – nieuws, programma, uitslagen en live updates van VV Zwaagwesteinde.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <title>VVZ Support</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand-mark" href="#" aria-label="VVZ Support home"><span>VVZ</span><b>SUPPORT</b></a>
+    <a class="icon-button" href="#meldingen" id="notifyBtn" aria-label="Meldingsinstellingen">🔔</a>
+  </header>
+  <main>
+    <section class="hero" id="home">
+      <p class="eyebrow">VV ZWAAGWESTEINDE · SAMEN ACHTER ONZE CLUB</p>
+      <h1>Alles van VVZ<br><span>op één plek.</span></h1>
+      <p>Volg het programma, bekijk uitslagen en blijf op de hoogte van alles rondom onze club.</p>
+      <div class="hero-actions"><a class="primary-button" href="#wedstrijden">Bekijk programma <span>→</span></a><a class="hero-secondary-link" href="#live-wedstrijd">Volg live</a></div>
+      <div class="hero-ball" aria-hidden="true">⚽</div>
+    </section>
+    <section class="section" id="home-overview">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">HET LAATSTE VAN DE CLUB</p>
+          <h2>VVZ vandaag</h2>
+        </div>
+      </div>
+      <div class="home-overview-grid">
+        <article class="empty-card home-info-card">
+          <div id="homeNextMatchLogos" class="home-team-matchup" aria-label="Logo's van de eerstvolgende wedstrijd"></div>
+          <p class="eyebrow">EERSTVOLGENDE WEDSTRIJD</p>
+          <strong id="homeNextMatch">Wedstrijdgegevens worden geladen...</strong>
+          <p id="homeNextMatchDate" class="muted"></p>
+          <a id="homeNextMatchLink" class="home-card-link" href="#wedstrijden">Bekijk programma →</a>
+        </article>
+        <article class="empty-card home-info-card">
+          <div id="homeLatestResultLogos" class="home-team-matchup" aria-label="Logo's van de laatste wedstrijd"></div>
+          <p class="eyebrow">LAATSTE UITSLAG</p>
+          <strong id="homeLatestResult">Uitslag wordt geladen...</strong>
+          <p id="homeLatestResultScore" class="muted"></p>
+          <a id="homeLatestResultLink" class="home-card-link" href="#wedstrijden">Bekijk uitslagen →</a>
+        </article>
+        <article class="empty-card home-info-card">
+          <div class="home-info-icon" aria-hidden="true">📰</div>
+          <p class="eyebrow">LAATSTE NIEUWS</p>
+          <strong id="homeLatestNews">Nieuws wordt geladen...</strong>
+          <a id="homeLatestNewsLink" class="home-card-link" href="https://www.vvzwaagwesteinde.nl/nieuws" target="_blank" rel="noopener">Lees het nieuws →</a>
+        </article>
+      </div>
+    </section>
+    <section class="section" id="nieuws">
+      <div class="section-heading">
+        <div><p class="eyebrow">VANUIT DE CLUB</p><h2>Nieuws</h2></div>
+        <a href="https://www.vvzwaagwesteinde.nl/nieuws" target="_blank" rel="noopener">Alles bekijken ↗</a>
+      </div>
+      <div class="empty-card embed-card">
+        <div class="card-intro"><b>Het laatste clubnieuws</b><p>Nieuwsberichten, voorbeschouwingen en wedstrijdverslagen van VV Zwaagwesteinde.</p></div>
+        <iframe src="https://www.vvzwaagwesteinde.nl/nieuws" title="Laatste nieuws van VV Zwaagwesteinde" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <p class="card-link"><a href="https://www.vvzwaagwesteinde.nl/nieuws" target="_blank" rel="noopener">Open het nieuws rechtstreeks op de clubwebsite →</a></p>
+      </div>
+    </section>
+    <section class="section" id="wedstrijden">
+      <div class="section-heading">
+        <div><p class="eyebrow">PROGRAMMA &amp; UITSLAGEN</p><h2>Wedstrijdprogramma</h2></div>
+      </div>
+      <div class="empty-card embed-card">
+        <div class="card-intro"><b>Alle wedstrijden op één plek</b><p>Het programma, de uitslagen en de competitiegegevens blijven rechtstreeks afkomstig van Hollandse Velden.</p><div class="embed-shortcuts"><a href="https://embed.hollandsevelden.nl/competities/2026-2027/noord/za/3c/" target="_blank" rel="noopener">Open volledig programma ↗</a></div></div>
+        <iframe class="tall-frame" src="https://embed.hollandsevelden.nl/competities/2026-2027/noord/za/3c/" title="Wedstrijdprogramma en uitslagen – zaterdag 3C Noord 2026-2027" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    </section>
+    <section class="section" id="live-wedstrijd">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">VOLG VVZ OP DE VOET</p>
+          <h2>Live wedstrijd</h2>
+        </div>
+      </div>
+      <div class="empty-card content-card">
+        <div class="big-emoji" aria-hidden="true">⚽</div>
+        <b>Het live wedstrijdverslag</b>
+        <p class="muted">Volg de tussenstand, doelpunten, kaarten, wissels en wedstrijdberichten zodra er een liveverslag actief is.</p>
+        <div id="liveMatchesList" aria-live="polite">
+          <p class="muted">Er zijn op dit moment nog geen live wedstrijdverslagen beschikbaar.</p>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="menu">
+      <div class="section-heading">
+        <div><p class="eyebrow">ONTDEK VVZ SUPPORT</p><h2>Snel naar</h2></div>
+      </div>
+      <div class="menu-grid">
+        <a class="menu-tile" href="#nieuws"><span>📰</span>Nieuws</a>
+        <a class="menu-tile" href="#wedstrijden"><span>⚽</span>Wedstrijden</a>
+        <a class="menu-tile" href="#live-wedstrijd"><span>🔴</span>Live wedstrijd</a>
+        <a class="menu-tile" href="#agenda"><span>🗓️</span>Agenda</a>
+        <a class="menu-tile" href="#fotos"><span>📸</span>Foto’s &amp; video’s</a>
+        <a class="menu-tile" href="#facebook"><span>📘</span>Facebook</a>
+        <a class="menu-tile" href="#instagram"><span>📷</span>Instagram</a>
+        <a class="menu-tile" href="#steun"><span>❤️</span>Steun de club</a>
+        <a class="menu-tile" href="#standen"><span>📊</span>Standen</a>
+        <a class="menu-tile" href="#podcast"><span>🎙️</span>Podcast</a>
+        <a class="menu-tile" href="#contact"><span>✉️</span>Contact</a>
+        <a class="menu-tile" href="#beheer"><span>🔐</span>Beheerder</a>
+      </div>
+    </section>
+    <section class="section" id="beheer">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ALLEEN VOOR AANGEWEZEN BEHEERDERS</p>
+          <h2>Beheerder</h2>
+        </div>
+      </div>
+      <div class="empty-card content-card">
+        <div class="big-emoji" aria-hidden="true">🔐</div>
+        <b>VVZ Support Live beheren</b>
+        <p class="muted">Log in met je persoonlijke beheerdersaccount om live wedstrijden te beheren.</p>
+        <div id="adminLoginPanel">
+          <form id="adminLoginForm" onsubmit="event.preventDefault();">
+            <label for="adminEmail">E-mailadres</label>
+            <input type="email" id="adminEmail" name="email" autocomplete="username" placeholder="Jouw e-mailadres" required>
+            <label for="adminPassword">Wachtwoord</label>
+            <input type="password" id="adminPassword" name="password" autocomplete="current-password" placeholder="Jouw wachtwoord" required>
+            <button class="primary-button full-button" id="adminLoginButton" type="submit">Inloggen</button>
+          </form>
+          <p id="adminLoginStatus" class="status-message" role="status" aria-live="polite">Log in met je toegewezen beheerdersaccount.</p>
+        </div>
+        <div id="adminPanel" hidden>
+          <p id="adminWelcome" class="status-message" role="status"></p>
+          <div id="adminMatchManagement">
+            <h3>Wedstrijdbeheer</h3>
+            <p class="muted">Hier kun je straks een wedstrijd starten en gebeurtenissen toevoegen.</p>
+          </div>
+          <button class="secondary-button full-button" id="adminLogoutButton" type="button">Uitloggen</button>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="agenda">
+      <div class="section-heading">
+        <div><p class="eyebrow">WAT SPEELT ER BIJ VVZ?</p><h2>Agenda</h2></div>
+        <a href="https://www.vvzwaagwesteinde.nl/agenda" target="_blank" rel="noopener">Volledige agenda ↗</a>
+      </div>
+      <div class="empty-card embed-card">
+        <div class="card-intro"><b>Clubactiviteiten &amp; evenementen</b><p>Bekijk de actuele activiteiten, supportersavonden en evenementen van VV Zwaagwesteinde.</p></div>
+        <iframe class="agenda-frame" src="https://www.vvzwaagwesteinde.nl/agenda" title="Agenda van VV Zwaagwesteinde" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <p class="card-link"><a href="https://www.vvzwaagwesteinde.nl/agenda" target="_blank" rel="noopener">Open de agenda rechtstreeks op de clubwebsite →</a></p>
+      </div>
+    </section>
+    <section class="section" id="fotos">
+      <div class="section-heading"><div><p class="eyebrow">BELEEF VVZ OPNIEUW</p><h2>Foto’s &amp; video’s</h2></div></div>
+      <div class="empty-card content-card">
+        <div class="big-emoji" aria-hidden="true">📸</div><b>Wedstrijdalbums</b>
+        <p>Bekijk de foto’s van alle wedstrijden van VV Zwaagwesteinde in onze openbare MyAlbum-map.</p>
+        <a class="primary-button" href="https://myalbum.com/folder/tMo5oedk9Quj/?invite=480f3a2f-0eed-422d-9b33-9ac6b6f1d91d" target="_blank" rel="noopener">Bekijk alle wedstrijdfoto’s ↗</a>
+      </div>
+      <div class="empty-card content-card">
+        <div class="big-emoji" aria-hidden="true">▶️</div><b>Video’s van VVZ Support</b>
+        <p>Bekijk video’s, wedstrijdbeelden en andere filmpjes op ons YouTube-kanaal.</p>
+        <a class="primary-button" href="https://youtube.com/@vvzsupport" target="_blank" rel="noopener">Bekijk VVZ Support op YouTube ↗</a>
+      </div>
+    </section>
+    <section class="section" id="meldingen">
+      <div class="section-heading"><div><p class="eyebrow">BLIJF OP DE HOOGTE</p><h2>Meldingen</h2></div></div>
+      <div class="empty-card content-card">
+        <b>Kies welke meldingen je wilt ontvangen</b>
+        <p class="muted">Zet de onderwerpen aan die voor jou interessant zijn. Je voorkeuren worden op dit toestel bewaard.</p>
+        <div class="notification-options">
+          <label class="notification-option"><span><strong>⚽ Wedstrijden</strong><small>Programma, uitslagen en wedstrijdinformatie</small></span><input type="checkbox" data-category="wedstrijden" checked></label>
+          <label class="notification-option"><span><strong>📰 Nieuws</strong><small>Nieuws en berichten van de club</small></span><input type="checkbox" data-category="nieuws" checked></label>
+          <label class="notification-option"><span><strong>🗓️ Agenda</strong><small>Activiteiten en evenementen</small></span><input type="checkbox" data-category="agenda" checked></label>
+          <label class="notification-option"><span><strong>📸 Foto’s &amp; video’s</strong><small>Nieuwe albums en videobeelden</small></span><input type="checkbox" data-category="fotos" checked></label>
+          <label class="notification-option"><span><strong>🎙️ Podcast</strong><small>Nieuwe afleveringen</small></span><input type="checkbox" data-category="podcast" checked></label>
+        </div>
+        <button class="primary-button full-button" id="enableNotifications" type="button">Meldingen inschakelen op dit toestel</button>
+        <p id="notificationStatus" class="status-message" role="status" aria-live="polite">Je pushmeldingen zijn klaar om te gebruiken. Schakel meldingen in op dit toestel en kies welke VVZ-updates je wilt ontvangen.</p>
+        <button class="secondary-button full-button" id="testNotification" type="button">Testmelding op dit toestel</button>
+      </div>
+    </section>
+    <section class="section" id="facebook">
+      <div class="section-heading"><div><p class="eyebrow">VOLG ONS</p><h2>Facebook</h2></div></div>
+      <div class="empty-card content-card social-card">
+        <div class="social-icon facebook-icon">f</div><div><b>VVZ Support op Facebook</b><p>Volg onze updates en berichten op Facebook.</p></div>
+        <a class="primary-button" href="https://www.facebook.com/share/1A96SPoVmM/?mibextid=wwXIfr" target="_blank" rel="noopener">Naar Facebook ↗</a>
+      </div>
+    </section>
+    <section class="section" id="instagram">
+      <div class="section-heading"><div><p class="eyebrow">VOLG ONS</p><h2>Instagram</h2></div></div>
+      <div class="empty-card content-card social-card">
+        <div class="social-icon instagram-icon">◎</div><div><b>@vvzsupport op Instagram</b><p>Bekijk foto's, video's en updates van VVZ Support.</p></div>
+        <a class="primary-button" href="https://www.instagram.com/vvzsupport?avpt=MWUyZm11bWJsN2lwcQ%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener">Naar Instagram ↗</a>
+      </div>
+    </section>
+    <section class="section" id="steun"><h2>Steun de club</h2><p class="muted">Binnenkort vind je hier manieren om de club te steunen.</p></section>
+    <section class="section" id="standen">
+      <div class="section-heading"><div><p class="eyebrow">COMPETITIE 2026–2027</p><h2>Standen</h2></div></div>
+      <div class="empty-card embed-card">
+        <div class="card-intro"><b>Actuele ranglijst</b><p>Bekijk de actuele stand van zaterdag 3C, regio Noord.</p></div>
+        <iframe class="tall-frame" src="https://embed.hollandsevelden.nl/competities/2026-2027/noord/za/3c/" title="Actuele ranglijst – zaterdag 3C Noord 2026-2027" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    </section>
+    <section class="section" id="podcast">
+      <div class="section-heading"><div><p class="eyebrow">LUISTER MEE</p><h2>VVZ Podcast</h2></div><a href="https://open.spotify.com/show/4TARp6dfSL615jHCoAvgm9" target="_blank" rel="noopener">Open in Spotify ↗</a></div>
+      <div class="empty-card content-card">
+        <p>Luister hier naar de afleveringen van de VVZ Podcast.</p>
+        <iframe class="spotify-frame" src="https://open.spotify.com/embed/show/4TARp6dfSL615jHCoAvgm9?utm_source=generator" title="VVZ Podcast op Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    </section>
+    <section class="section" id="contact"><h2>Contact</h2><p class="muted">Voeg hier het officiële contactadres van VVZ Support toe.</p></section>
+  </main>
+  <nav class="bottom-nav" aria-label="Hoofdnavigatie">
+    <a class="active" href="#home"><span>⌂</span>Home</a>
+    <a href="#wedstrijden"><span>⚽</span>Programma</a>
+    <a href="#live-wedstrijd"><span>🔴</span>Live</a>
+    <a href="#nieuws"><span>📰</span>Nieuws</a>
+    <a href="#menu"><span>☰</span>Meer</a>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js?v=13"></script>
+</body>
+</html>
