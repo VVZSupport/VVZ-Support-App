@@ -1,3 +1,4 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 import {
   getMessaging,
@@ -10,13 +11,15 @@ import {
   signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  getIdToken
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import {
   getFirestore,
   doc,
   setDoc,
   getDoc,
+  getDocFromServer,
   serverTimestamp,
   collection,
   addDoc,
@@ -1499,12 +1502,6 @@ document
 try {
   firebaseApp = initializeApp(firebaseConfig);
   firebaseAuth = getAuth(firebaseApp);
-
-  /*
-    BELANGRIJKE WIJZIGING:
-    We kiezen nu expliciet de Firestore-database
-    met de naam "(default)".
-  */
   firestore = getFirestore(firebaseApp);
 
   console.log(
@@ -1576,7 +1573,7 @@ try {
 
       setLoginStatus(
         details.join("\n") +
-        "\n\nBeheerdersdocument wordt opgehaald..."
+        "\n\nBeheerdersdocument wordt gecontroleerd..."
       );
 
       const adminRef = doc(
@@ -1589,106 +1586,147 @@ try {
         "Gezocht document: " + adminRef.path
       );
 
-      setLoginStatus(
-        details.join("\n")
-      );
-
-      let timeoutId;
+      setLoginStatus(details.join("\n"));
 
       try {
-        const timeout = new Promise((_, reject) => {
-          timeoutId = window.setTimeout(() => {
-            reject(
-              new Error(
-                "TIMEOUT: Firestore reageert niet binnen 15 seconden."
-              )
-            );
-          }, 15000);
-        });
+        /* =============================================
+           TEST 1: FIREBASE SDK - RECHTSTREEKSE SERVERLEZING
+        ============================================= */
+        const sdkResult =
+          await getDocFromServer(adminRef);
 
-        const adminDoc = await Promise.race([
-          getDoc(adminRef),
-          timeout
-        ]);
+        details.push("");
+        details.push("=== TEST 1: FIREBASE SDK ===");
+        details.push(
+          "Document gevonden: " + sdkResult.exists()
+        );
+        details.push(
+          "Documentpad: " + sdkResult.ref.path
+        );
+        details.push(
+          "Uit cache: " + sdkResult.metadata.fromCache
+        );
 
-        window.clearTimeout(timeoutId);
+        /* =============================================
+           TEST 2: FIRESTORE REST API
+        ============================================= */
+        const idToken = await getIdToken(user, true);
 
-        if (
-          currentCheck !== adminCheckVersion ||
-          firebaseAuth.currentUser?.uid !== user.uid
-        ) {
-          return;
+        const restUrl =
+          "https://firestore.googleapis.com/v1/projects/" +
+          firebaseApp.options.projectId +
+          "/databases/(default)/documents/Admins/" +
+          encodeURIComponent(user.uid);
+
+        const controller = new AbortController();
+
+        const timeoutId = window.setTimeout(
+          () => controller.abort(),
+          15000
+        );
+
+        let restResponse;
+
+        try {
+          restResponse = await fetch(restUrl, {
+            method: "GET",
+            headers: {
+              Authorization: "Bearer " + idToken
+            },
+            signal: controller.signal
+          });
+        } finally {
+          window.clearTimeout(timeoutId);
         }
 
+        details.push("");
+        details.push("=== TEST 2: FIRESTORE REST ===");
         details.push(
-          "Firestore-project gebruikt: " +
-          firestore.app.options.projectId
+          "HTTP-status: " + restResponse.status
         );
 
-        details.push(
-          "Firestore-database gebruikt: (default)"
-        );
+        const restData = await restResponse.json();
 
-        details.push(
-          "Documentpad gecontroleerd: " +
-          adminRef.path
-        );
+        if (restResponse.ok) {
+          const restRole =
+            restData.fields?.Role?.stringValue || "";
 
-        details.push(
-          "Document gevonden: " +
-          adminDoc.exists()
-        );
-
-        details.push(
-          "Gegevens afkomstig uit cache: " +
-          adminDoc.metadata.fromCache
-        );
-
-        if (!adminDoc.exists()) {
-          setLoginStatus(
-            details.join("\n") +
-            "\n\nFOUT: Het beheerdersdocument bestaat niet op dit documentpad in deze Firestore-database."
+          details.push(
+            "REST-document gevonden: JA"
+          );
+          details.push(
+            "REST-documentpad: " + restData.name
+          );
+          details.push(
+            "REST-Role: " + restRole
           );
 
-          showAdminState(user);
-          return;
-        }
+          isAdmin =
+            restRole === "Owner" ||
+            restRole === "Admin";
 
-        const adminData = adminDoc.data();
-        const role = adminData.Role;
-
-        details.push(
-          "Role: " + String(role)
-        );
-
-        details.push(
-          "Type Role: " + typeof role
-        );
-
-        isAdmin =
-          role === "Owner" ||
-          role === "Admin";
-
-        if (isAdmin) {
           details.push(
-            "\nRESULTAAT: Beheerdersrechten bevestigd."
+            "Beheerdersrechten: " +
+            (isAdmin ? "JA" : "NEE")
           );
         } else {
           details.push(
-            "\nFOUT: De beheerdersrol is niet Owner of Admin."
+            "REST-document gevonden: NEE"
+          );
+          details.push(
+            "REST-fout: " +
+            (restData.error?.message || "Onbekende fout")
+          );
+
+          isAdmin = false;
+        }
+
+        details.push("");
+        details.push("=== VERGELIJKING ===");
+        details.push(
+          "SDK vindt document: " + sdkResult.exists()
+        );
+        details.push(
+          "REST vindt document: " + restResponse.ok
+        );
+
+        if (
+          sdkResult.exists() &&
+          restResponse.ok
+        ) {
+          details.push(
+            "RESULTAAT: Beide methoden vinden het document."
+          );
+        } else if (
+          !sdkResult.exists() &&
+          restResponse.ok
+        ) {
+          details.push(
+            "RESULTAAT: REST vindt het document, maar de SDK niet."
+          );
+        } else if (
+          !sdkResult.exists() &&
+          !restResponse.ok
+        ) {
+          details.push(
+            "RESULTAAT: Beide methoden vinden het document niet."
+          );
+        } else {
+          details.push(
+            "RESULTAAT: De SDK en REST geven verschillende resultaten."
           );
         }
 
-        setLoginStatus(
-          details.join("\n")
-        );
+        if (currentCheck !== adminCheckVersion) {
+          return;
+        }
 
+        setLoginStatus(details.join("\n"));
         showAdminState(user);
-      } catch (error) {
-        window.clearTimeout(timeoutId);
 
+      } catch (error) {
         console.error(
-          "Beheerderscontrole mislukt:",
+          "Uitgebreide beheerderscontrole mislukt:",
           error
         );
 
@@ -1697,21 +1735,19 @@ try {
         }
 
         isAdmin = false;
-        showAdminState(user);
 
+        details.push("");
+        details.push("=== FOUT BIJ DIAGNOSE ===");
         details.push(
-          "\nFOUTCODE: " +
-          (error.code || "onbekend")
+          "FOUTCODE: " + (error.code || "onbekend")
         );
-
         details.push(
           "FOUTMELDING: " +
           (error.message || String(error))
         );
 
-        setLoginStatus(
-          details.join("\n")
-        );
+        setLoginStatus(details.join("\n"));
+        showAdminState(user);
       }
     }
   );
