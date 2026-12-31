@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="nl">
 <head>
@@ -15,7 +14,6 @@
     <a class="brand-mark" href="#" aria-label="VVZ Support home"><span>VVZ</span><b>SUPPORT</b></a>
     <a class="icon-button" href="#meldingen" id="notifyBtn" aria-label="Meldingsinstellingen">🔔</a>
   </header>
-
   <main>
     <section class="hero">
       <p class="eyebrow">SAMEN ACHTER ONZE CLUB</p>
@@ -24,7 +22,6 @@
       <a class="primary-button" href="#wedstrijden">Bekijk wedstrijden <span>→</span></a>
       <div class="hero-ball" aria-hidden="true">⚽</div>
     </section>
-
     <section class="section" id="home-overview">
       <div class="section-heading">
         <div>
@@ -32,7 +29,6 @@
           <h2>VVZ vandaag</h2>
         </div>
       </div>
-
       <div class="home-overview-grid">
         <article class="empty-card home-info-card">
           <div id="homeNextMatchLogos" class="home-team-matchup" aria-label="Logo's van de eerstvolgende wedstrijd"></div>
@@ -41,7 +37,6 @@
           <p id="homeNextMatchDate" class="muted"></p>
           <a id="homeNextMatchLink" class="home-card-link" href="#wedstrijden">Bekijk programma →</a>
         </article>
-
         <article class="empty-card home-info-card">
           <div id="homeLatestResultLogos" class="home-team-matchup" aria-label="Logo's van de laatste wedstrijd"></div>
           <p class="eyebrow">LAATSTE UITSLAG</p>
@@ -49,7 +44,6 @@
           <p id="homeLatestResultScore" class="muted"></p>
           <a id="homeLatestResultLink" class="home-card-link" href="#wedstrijden">Bekijk uitslagen →</a>
         </article>
-
         <article class="empty-card home-info-card">
           <div class="home-info-icon" aria-hidden="true">📰</div>
           <p class="eyebrow">LAATSTE NIEUWS</p>
@@ -58,7 +52,6 @@
         </article>
       </div>
     </section>
-
     <section class="section" id="nieuws">
       <div class="section-heading">
         <div><p class="eyebrow">BLIJF OP DE HOOGTE</p><h2>Nieuws</h2></div>
@@ -70,7 +63,6 @@
         <p class="card-link"><a href="https://www.vvzwaagwesteinde.nl/nieuws" target="_blank" rel="noopener">Open het nieuws rechtstreeks op de clubwebsite →</a></p>
       </div>
     </section>
-
     <section class="section" id="wedstrijden">
       <div class="section-heading">
         <div><p class="eyebrow">VOORUITKIJKEN</p><h2>Wedstrijden</h2></div>
@@ -80,7 +72,6 @@
         <iframe class="tall-frame" src="https://embed.hollandsevelden.nl/competities/2026-2027/noord/za/3c/" title="Wedstrijdprogramma en uitslagen – zaterdag 3C Noord 2026-2027" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </section>
-
     <section class="section" id="live-wedstrijd">
       <div class="section-heading">
         <div>
@@ -88,7 +79,6 @@
           <h2>Live wedstrijd</h2>
         </div>
       </div>
-
       <div class="empty-card content-card">
         <div class="big-emoji" aria-hidden="true">⚽</div>
         <b>Het live wedstrijdverslag</b>
@@ -98,7 +88,6 @@
         </div>
       </div>
     </section>
-
     <section class="section" id="menu">
       <div class="section-heading">
         <div><p class="eyebrow">ONTDEK VVZ SUPPORT</p><h2>Snel naar</h2></div>
@@ -118,7 +107,6 @@
         <a class="menu-tile" href="#beheer"><span>🔐</span>Beheerder</a>
       </div>
     </section>
-
     <section class="section" id="beheer">
       <div class="section-heading">
         <div>
@@ -126,25 +114,20 @@
           <h2>Beheerder</h2>
         </div>
       </div>
-
       <div class="empty-card content-card">
         <div class="big-emoji" aria-hidden="true">🔐</div>
         <b>VVZ Support Live beheren</b>
         <p class="muted">Log in met je persoonlijke beheerdersaccount om live wedstrijden te beheren.</p>
-
         <div id="adminLoginPanel">
-          <form id="adminLoginForm">
+          <form id="adminLoginForm" onsubmit="event.preventDefault();">
             <label for="adminEmail">E-mailadres</label>
             <input type="email" id="adminEmail" name="email" autocomplete="username" placeholder="Jouw e-mailadres" required>
-
             <label for="adminPassword">Wachtwoord</label>
             <input type="password" id="adminPassword" name="password" autocomplete="current-password" placeholder="Jouw wachtwoord" required>
-
             <button class="primary-button full-button" id="adminLoginButton" type="submit">Inloggen</button>
           </form>
           <p id="adminLoginStatus" class="status-message" role="status" aria-live="polite">Log in met je toegewezen beheerdersaccount.</p>
         </div>
-
         <div id="adminPanel" hidden>
           <p id="adminWelcome" class="status-message" role="status"></p>
           <div id="adminMatchManagement">
@@ -155,7 +138,6 @@
         </div>
       </div>
     </section>
-
     <section class="section" id="agenda">
       <div class="section-heading">
         <div><p class="eyebrow">WAT SPEELT ER BIJ VVZ?</p><h2>Agenda</h2></div>
@@ -167,7 +149,6 @@
         <p class="card-link"><a href="https://www.vvzwaagwesteinde.nl/agenda" target="_blank" rel="noopener">Open de agenda rechtstreeks op de clubwebsite →</a></p>
       </div>
     </section>
-
     <section class="section" id="fotos">
       <div class="section-heading"><div><p class="eyebrow">BELEEF VVZ OPNIEUW</p><h2>Foto’s &amp; video’s</h2></div></div>
       <div class="empty-card content-card">
@@ -181,7 +162,6 @@
         <a class="primary-button" href="https://youtube.com/@vvzsupport" target="_blank" rel="noopener">Bekijk VVZ Support op YouTube ↗</a>
       </div>
     </section>
-
     <section class="section" id="meldingen">
       <div class="section-heading"><div><p class="eyebrow">BLIJF OP DE HOOGTE</p><h2>Meldingen</h2></div></div>
       <div class="empty-card content-card">
@@ -199,7 +179,6 @@
         <button class="secondary-button full-button" id="testNotification" type="button">Testmelding op dit toestel</button>
       </div>
     </section>
-
     <section class="section" id="facebook">
       <div class="section-heading"><div><p class="eyebrow">VOLG ONS</p><h2>Facebook</h2></div></div>
       <div class="empty-card content-card social-card">
@@ -207,7 +186,6 @@
         <a class="primary-button" href="https://www.facebook.com/share/1A96SPoVmM/?mibextid=wwXIfr" target="_blank" rel="noopener">Naar Facebook ↗</a>
       </div>
     </section>
-
     <section class="section" id="instagram">
       <div class="section-heading"><div><p class="eyebrow">VOLG ONS</p><h2>Instagram</h2></div></div>
       <div class="empty-card content-card social-card">
@@ -215,9 +193,7 @@
         <a class="primary-button" href="https://www.instagram.com/vvzsupport?avpt=MWUyZm11bWJsN2lwcQ%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener">Naar Instagram ↗</a>
       </div>
     </section>
-
     <section class="section" id="steun"><h2>Steun de club</h2><p class="muted">Binnenkort vind je hier manieren om de club te steunen.</p></section>
-
     <section class="section" id="standen">
       <div class="section-heading"><div><p class="eyebrow">COMPETITIE 2026–2027</p><h2>Standen</h2></div></div>
       <div class="empty-card embed-card">
@@ -225,7 +201,6 @@
         <iframe class="tall-frame" src="https://embed.hollandsevelden.nl/competities/2026-2027/noord/za/3c/" title="Actuele ranglijst – zaterdag 3C Noord 2026-2027" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </section>
-
     <section class="section" id="podcast">
       <div class="section-heading"><div><p class="eyebrow">LUISTER MEE</p><h2>VVZ Podcast</h2></div><a href="https://open.spotify.com/show/4TARp6dfSL615jHCoAvgm9" target="_blank" rel="noopener">Open in Spotify ↗</a></div>
       <div class="empty-card content-card">
@@ -233,19 +208,15 @@
         <iframe class="spotify-frame" src="https://open.spotify.com/embed/show/4TARp6dfSL615jHCoAvgm9?utm_source=generator" title="VVZ Podcast op Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </section>
-
     <section class="section" id="contact"><h2>Contact</h2><p class="muted">Voeg hier het officiële contactadres van VVZ Support toe.</p></section>
   </main>
-
   <nav class="bottom-nav" aria-label="Hoofdnavigatie">
     <a class="active" href="#"><span>⌂</span>Home</a>
     <a href="#menu"><span>⚽</span>Club</a>
     <a href="#meldingen"><span>🔔</span>Meldingen</a>
     <a href="#contact"><span>☰</span>Instellingen</a>
   </nav>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </body>
 </html>
