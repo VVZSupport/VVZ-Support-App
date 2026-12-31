@@ -25,7 +25,6 @@
       <div class="hero-ball" aria-hidden="true">⚽</div>
     </section>
 
-    <!-- ACTUEEL VVZ-OVERZICHT -->
     <section class="section" id="home-overview">
       <div class="section-heading">
         <div>
@@ -82,7 +81,6 @@
       </div>
     </section>
 
-    <!-- NIEUW: LIVE WEDSTRIJDEN VOOR SUPPORTERS -->
     <section class="section" id="live-wedstrijd">
       <div class="section-heading">
         <div>
@@ -121,7 +119,6 @@
       </div>
     </section>
 
-    <!-- NIEUW: BEHEERDERSLOGIN -->
     <section class="section" id="beheer">
       <div class="section-heading">
         <div>
@@ -138,45 +135,23 @@
         <div id="adminLoginPanel">
           <form id="adminLoginForm">
             <label for="adminEmail">E-mailadres</label>
-            <input
-              type="email"
-              id="adminEmail"
-              name="email"
-              autocomplete="username"
-              placeholder="Jouw e-mailadres"
-              required
-            >
+            <input type="email" id="adminEmail" name="email" autocomplete="username" placeholder="Jouw e-mailadres" required>
 
             <label for="adminPassword">Wachtwoord</label>
-            <input
-              type="password"
-              id="adminPassword"
-              name="password"
-              autocomplete="current-password"
-              placeholder="Jouw wachtwoord"
-              required
-            >
+            <input type="password" id="adminPassword" name="password" autocomplete="current-password" placeholder="Jouw wachtwoord" required>
 
-            <button class="primary-button full-button" id="adminLoginButton" type="submit">
-              Inloggen
-            </button>
+            <button class="primary-button full-button" id="adminLoginButton" type="submit">Inloggen</button>
           </form>
-          <p id="adminLoginStatus" class="status-message" role="status" aria-live="polite">
-            Log in met je toegewezen beheerdersaccount.
-          </p>
+          <p id="adminLoginStatus" class="status-message" role="status" aria-live="polite">Log in met je toegewezen beheerdersaccount.</p>
         </div>
 
         <div id="adminPanel" hidden>
           <p id="adminWelcome" class="status-message" role="status"></p>
-
           <div id="adminMatchManagement">
             <h3>Wedstrijdbeheer</h3>
             <p class="muted">Hier kun je straks een wedstrijd starten en gebeurtenissen toevoegen.</p>
           </div>
-
-          <button class="secondary-button full-button" id="adminLogoutButton" type="button">
-            Uitloggen
-          </button>
+          <button class="secondary-button full-button" id="adminLogoutButton" type="button">Uitloggen</button>
         </div>
       </div>
     </section>
@@ -253,7 +228,8 @@
 
     <section class="section" id="podcast">
       <div class="section-heading"><div><p class="eyebrow">LUISTER MEE</p><h2>VVZ Podcast</h2></div><a href="https://open.spotify.com/show/4TARp6dfSL615jHCoAvgm9" target="_blank" rel="noopener">Open in Spotify ↗</a></div>
-      <div class="empty-card content-card"><p>Luister hier naar de afleveringen van de VVZ Podcast.</p>
+      <div class="empty-card content-card">
+        <p>Luister hier naar de afleveringen van de VVZ Podcast.</p>
         <iframe class="spotify-frame" src="https://open.spotify.com/embed/show/4TARp6dfSL615jHCoAvgm9?utm_source=generator" title="VVZ Podcast op Spotify" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </section>
@@ -268,6 +244,8 @@
     <a href="#contact"><span>☰</span>Instellingen</a>
   </nav>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></<script type="module" src="./app.js?v=3"></script> 
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
