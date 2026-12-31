@@ -1,3 +1,4 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 
 import {
@@ -253,7 +254,17 @@ function setHomepageLink(id, url, fallback) {
 function formatMatchDate(dateValue) {
   if (!dateValue) return "";
 
-  const date = new Date(dateValue);
+  let date;
+
+  // Ondersteun zowel gewone datums als Firebase Timestamp.
+  if (typeof dateValue?.toDate === "function") {
+    date = dateValue.toDate();
+  } else if (typeof dateValue?.seconds === "number") {
+    date = new Date(dateValue.seconds * 1000);
+  } else {
+    date = new Date(dateValue);
+  }
+
   if (Number.isNaN(date.getTime())) return "";
 
   return new Intl.DateTimeFormat("nl-NL", {
@@ -278,14 +289,21 @@ async function loadHomepage() {
     if (!snapshot.exists()) {
       console.warn("Er zijn nog geen homepagegegevens in Firebase.");
 
-      document.getElementById("homeNextMatch").textContent =
-        "Er staat nog geen wedstrijd gepland.";
+      const nextMatch = document.getElementById("homeNextMatch");
+      const latestResult = document.getElementById("homeLatestResult");
+      const latestNews = document.getElementById("homeLatestNews");
 
-      document.getElementById("homeLatestResult").textContent =
-        "Nog geen uitslag beschikbaar.";
+      if (nextMatch) {
+        nextMatch.textContent = "Er staat nog geen wedstrijd gepland.";
+      }
 
-      document.getElementById("homeLatestNews").textContent =
-        "Geen nieuwsbericht beschikbaar.";
+      if (latestResult) {
+        latestResult.textContent = "Nog geen uitslag beschikbaar.";
+      }
+
+      if (latestNews) {
+        latestNews.textContent = "Geen nieuwsbericht beschikbaar.";
+      }
 
       return;
     }
@@ -364,8 +382,28 @@ async function loadHomepage() {
     );
 
     console.log("VVZ Support homepagegegevens geladen.");
+
   } catch (error) {
     console.error("Homepagegegevens laden mislukt:", error);
+
+    const nextMatch = document.getElementById("homeNextMatch");
+    const latestResult = document.getElementById("homeLatestResult");
+    const latestNews = document.getElementById("homeLatestNews");
+
+    if (nextMatch) {
+      nextMatch.textContent =
+        "Wedstrijdgegevens konden niet worden geladen.";
+    }
+
+    if (latestResult) {
+      latestResult.textContent =
+        "Uitslag kon niet worden geladen.";
+    }
+
+    if (latestNews) {
+      latestNews.textContent =
+        "Nieuws kon niet worden geladen.";
+    }
   }
 }
 
@@ -447,6 +485,7 @@ if (loginForm) {
       );
 
       loginForm.reset();
+
     } catch (error) {
       console.error("Inloggen mislukt:", error);
 
@@ -462,13 +501,16 @@ if (loginForm) {
         "auth/too-many-requests":
           "Te veel pogingen. Probeer het later opnieuw.",
         "auth/network-request-failed":
-          "Geen verbinding met Firebase. Controleer je internet."
+          "Geen verbinding met Firebase. Controleer je internet.",
+        "auth/unauthorized-domain":
+          "Dit domein is niet toegestaan in Firebase Authentication."
       };
 
       setLoginStatus(
         messages[error.code] ||
         `Inloggen mislukt: ${error.code || error.message}`
       );
+
     } finally {
       if (button) {
         button.disabled = false;
@@ -496,111 +538,6 @@ document
       showToast("Uitloggen is niet gelukt.");
     }
   });
-
-/* =====================================================
-   FIREBASE AUTH: BEHEERDERSRECHTEN CONTROLEREN
-===================================================== */
-
-if (firebaseAuth) {
-  onAuthStateChanged(firebaseAuth, async user => {
-    const currentCheck = ++adminCheckVersion;
-
-    isAdmin = false;
-
-    if (!user) {
-      showAdminState(null);
-      setLoginStatus("Log in met je beheerdersaccount.");
-      return;
-    }
-
-    console.log("Firebase UID:", user.uid);
-    console.log("E-mailadres:", user.email);
-    console.log("Is anoniem:", user.isAnonymous);
-    console.log("Firebase-project:", firebaseConfig.projectId);
-
-    if (user.isAnonymous) {
-      showAdminState(user);
-      setLoginStatus(
-        "Je bent anoniem ingelogd. Log in met je beheerdersaccount."
-      );
-      return;
-    }
-
-    setLoginStatus("Beheerdersrechten worden gecontroleerd...");
-
-    try {
-      const adminRef = doc(
-        firestore,
-        "Admins",
-        user.uid
-      );
-
-      console.log("Gezocht document:", adminRef.path);
-
-      const adminDoc = await getDoc(adminRef);
-
-      if (
-        currentCheck !== adminCheckVersion ||
-        firebaseAuth.currentUser?.uid !== user.uid
-      ) {
-        return;
-      }
-
-      console.log("Admin-document bestaat:", adminDoc.exists());
-
-      if (!adminDoc.exists()) {
-        isAdmin = false;
-
-        setLoginStatus(
-          "Geen beheerdersdocument gevonden. Controleer de UID in Firebase."
-        );
-
-        showAdminState(user);
-        return;
-      }
-
-      const adminData = adminDoc.data();
-      const role = adminData.Role;
-
-      console.log("Admin-documentgegevens:", adminData);
-      console.log("Role-waarde:", role);
-      console.log("Type Role:", typeof role);
-
-      isAdmin =
-        role === "Owner" ||
-        role === "Admin";
-
-      if (isAdmin) {
-        setLoginStatus("Beheerdersrechten bevestigd.");
-      } else {
-        setLoginStatus(
-          "Je account bestaat, maar heeft geen geldige beheerdersrol. Role moet Owner of Admin zijn."
-        );
-      }
-    } catch (error) {
-      console.error(
-        "Fout bij controleren beheerdersrechten:",
-        error
-      );
-
-      if (currentCheck === adminCheckVersion) {
-        isAdmin = false;
-
-        setLoginStatus(
-          "Firebase-fout bij controleren beheerdersrechten: " +
-          (error.code || error.message)
-        );
-      }
-    }
-
-    if (
-      currentCheck === adminCheckVersion &&
-      firebaseAuth.currentUser?.uid === user.uid
-    ) {
-      showAdminState(user);
-    }
-  });
-}
 
 /* =====================================================
    LIVE WEDSTRIJDEN - SUPPORTERS
@@ -697,7 +634,7 @@ function renderLiveMatches() {
       : [];
 
     events.sort(
-      (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+      (a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)
     );
 
     if (!events.length) {
@@ -871,6 +808,7 @@ function renderAdminMatchManagement() {
         "De live wedstrijd is aangemaakt.";
 
       showToast("Live wedstrijd aangemaakt.");
+
     } catch (error) {
       console.error(
         "Wedstrijd aanmaken mislukt:",
@@ -880,6 +818,7 @@ function renderAdminMatchManagement() {
       message.textContent =
         "Wedstrijd aanmaken is niet gelukt: " +
         error.message;
+
     } finally {
       button.disabled = false;
       button.textContent = "Live wedstrijd aanmaken";
@@ -1034,6 +973,7 @@ function createAdminMatchCard(match) {
       feedback.textContent = "Gebeurtenis geplaatst.";
 
       showToast("Wedstrijd bijgewerkt.");
+
     } catch (error) {
       console.error(
         "Gebeurtenis plaatsen mislukt:",
@@ -1042,6 +982,7 @@ function createAdminMatchCard(match) {
 
       feedback.textContent =
         "Opslaan mislukt: " + error.message;
+
     } finally {
       button.disabled = false;
       button.textContent = "Gebeurtenis plaatsen";
@@ -1131,6 +1072,7 @@ async function saveDeviceData() {
     console.log(
       "VVZ Support-apparaat opgeslagen in Firestore."
     );
+
   } catch (error) {
     console.error(
       "Opslaan in Firestore mislukt:",
@@ -1285,6 +1227,7 @@ document
       showToast(
         "VVZ Support is aangemeld voor pushmeldingen."
       );
+
     } catch (error) {
       console.error(
         "Aanmelden voor push is mislukt:",
@@ -1328,6 +1271,7 @@ document
           tag: "vvz-test-notification"
         }
       );
+
     } catch (error) {
       console.error("Testmelding mislukt:", error);
       showToast(
@@ -1354,18 +1298,121 @@ document
 
 try {
   firebaseApp = initializeApp(firebaseConfig);
-
-  // Auth en Firestore worden eerst gestart.
-  // Een probleem met pushmeldingen blokkeert deze niet.
   firebaseAuth = getAuth(firebaseApp);
   firestore = getFirestore(firebaseApp);
 
-  loadHomepage();
-  startLiveMatchListener();
-
   console.log("Firebase Auth en Firestore gestart.");
 
-  // Messaging alleen starten als de browser dit ondersteunt.
+  /*
+    BELANGRIJKE FIX:
+    De Auth-listener wordt pas gestart nadat firebaseAuth
+    en Firestore daadwerkelijk zijn geïnitialiseerd.
+  */
+
+  onAuthStateChanged(firebaseAuth, async user => {
+    const currentCheck = ++adminCheckVersion;
+
+    isAdmin = false;
+
+    if (!user) {
+      showAdminState(null);
+      setLoginStatus("Log in met je beheerdersaccount.");
+      return;
+    }
+
+    console.log("Firebase UID:", user.uid);
+    console.log("E-mailadres:", user.email);
+    console.log("Is anoniem:", user.isAnonymous);
+    console.log("Firebase-project:", firebaseConfig.projectId);
+
+    if (user.isAnonymous) {
+      showAdminState(user);
+      setLoginStatus(
+        "Je bent anoniem ingelogd. Log in met je beheerdersaccount."
+      );
+      return;
+    }
+
+    setLoginStatus("Beheerdersrechten worden gecontroleerd...");
+
+    try {
+      const adminRef = doc(
+        firestore,
+        "Admins",
+        user.uid
+      );
+
+      console.log("Gezocht document:", adminRef.path);
+
+      const adminDoc = await getDoc(adminRef);
+
+      // Controleer of deze login nog steeds actueel is.
+      if (
+        currentCheck !== adminCheckVersion ||
+        firebaseAuth.currentUser?.uid !== user.uid
+      ) {
+        return;
+      }
+
+      console.log("Admin-document bestaat:", adminDoc.exists());
+
+      if (!adminDoc.exists()) {
+        isAdmin = false;
+
+        setLoginStatus(
+          "Geen beheerdersdocument gevonden. Controleer de UID in Firebase."
+        );
+
+        showAdminState(user);
+        return;
+      }
+
+      const adminData = adminDoc.data();
+      const role = adminData.Role;
+
+      console.log("Admin-documentgegevens:", adminData);
+      console.log("Role-waarde:", role);
+      console.log("Type Role:", typeof role);
+
+      isAdmin =
+        role === "Owner" ||
+        role === "Admin";
+
+      if (isAdmin) {
+        setLoginStatus("Beheerdersrechten bevestigd.");
+      } else {
+        setLoginStatus(
+          "Je account bestaat, maar heeft geen geldige beheerdersrol. Role moet Owner of Admin zijn."
+        );
+      }
+
+      showAdminState(user);
+
+    } catch (error) {
+      console.error(
+        "Fout bij controleren beheerdersrechten:",
+        error
+      );
+
+      if (currentCheck === adminCheckVersion) {
+        isAdmin = false;
+        showAdminState(user);
+
+        setLoginStatus(
+          "Firebase-fout bij controleren beheerdersrechten: " +
+          (error.code || error.message)
+        );
+      }
+    }
+  });
+
+  // Homepagegegevens ophalen.
+  loadHomepage();
+
+  // Live wedstrijden ophalen.
+  startLiveMatchListener();
+
+  // Firebase Messaging starten als de browser dit ondersteunt.
   isSupported()
     .then(supported => {
       if (!supported) {
@@ -1396,6 +1443,7 @@ try {
         error
       );
     });
+
 } catch (error) {
   console.error(
     "Firebase kon niet worden gestart:",
@@ -1403,7 +1451,8 @@ try {
   );
 
   setLoginStatus(
-    "Firebase kon niet worden gestart. Controleer de verbinding."
+    "Firebase kon niet worden gestart: " +
+    (error.code || error.message)
   );
 }
 
