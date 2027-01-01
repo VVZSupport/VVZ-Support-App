@@ -33,11 +33,6 @@ import {
   increment
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
-import {
-  getFunctions,
-  httpsCallable
-} from "https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js";
-
 /* =====================================================
    FIREBASE CONFIGURATIE
 ===================================================== */
@@ -60,6 +55,9 @@ const TOKEN_KEY = "vvz-fcm-registration-token";
 const APP_URL =
   "https://vvzsupport.github.io/VVZ-Support-App/";
 
+const PUSH_WORKER_URL =
+  "https://vvz-support-push.vvztv3686.workers.dev/";
+
 /* =====================================================
    ALGEMENE VARIABELEN
 ===================================================== */
@@ -75,7 +73,6 @@ let firebaseApp = null;
 let firebaseMessaging = null;
 let firebaseAuth = null;
 let firestore = null;
-let firebaseFunctions = null;
 
 let isAdmin = false;
 let liveMatches = [];
@@ -1190,7 +1187,7 @@ function createAdminMatchCard(match) {
     actions.appendChild(startButton);
   }
 
-  /* EENMALIGE PUSHMELDING */
+  /* EENMALIGE PUSHMELDING VIA CLOUDFLARE */
 
   const pushButton = createTextElement(
     "button",
@@ -1212,13 +1209,23 @@ function createAdminMatchCard(match) {
       return;
     }
 
-    if (!firebaseFunctions) {
-      showToast("Pushfunctie is niet beschikbaar.");
+    const defaultMessage =
+      `De wedstrijd tussen ${match.homeTeam} en ${match.awayTeam} is begonnen!`;
+
+    const message = window.prompt(
+      "Welk bericht wil je versturen naar iedereen met pushmeldingen ingeschakeld?",
+      defaultMessage
+    );
+
+    if (message === null) return;
+
+    if (!message.trim()) {
+      showToast("Vul eerst een bericht in.");
       return;
     }
 
     const confirmed = window.confirm(
-      `Wil je één pushmelding sturen naar iedereen met ingeschakelde meldingen?\n\n${match.homeTeam} – ${match.awayTeam}`
+      `Deze pushmelding wordt naar alle geregistreerde apparaten met pushmeldingen gestuurd.\n\n${message.trim()}\n\nWil je de melding versturen?`
     );
 
     if (!confirmed) return;
@@ -1227,23 +1234,59 @@ function createAdminMatchCard(match) {
     pushButton.textContent = "Pushmelding versturen...";
 
     try {
-      const sendMatchPush = httpsCallable(
-        firebaseFunctions,
-        "sendMatchPush"
+      const user = firebaseAuth.currentUser;
+      const idToken = await getIdToken(user, true);
+
+      const response = await fetch(
+        PUSH_WORKER_URL,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${idToken}`
+          },
+          body: JSON.stringify({
+            matchId: match.id,
+            message: message.trim()
+          })
+        }
       );
 
-      const result = await sendMatchPush({
-        matchId: match.id
-      });
+      let result;
+
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(
+          "De pushdienst gaf geen geldig antwoord."
+        );
+      }
+
+      if (!response.ok || result.success === false) {
+        throw new Error(
+          result.error ||
+          `Pushmelding versturen mislukt (HTTP ${response.status}).`
+        );
+      }
 
       const sentCount =
-        result.data?.sentCount || 0;
+        result.sentCount ??
+        result.sent ??
+        0;
 
-      pushButton.textContent =
-        "Pushmelding verzonden";
+      await updateDoc(
+        doc(firestore, "liveMatches", match.id),
+        {
+          pushStatus: "sent",
+          pushSentAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        }
+      );
+
+      pushButton.textContent = "Pushmelding verzonden";
 
       showToast(
-        `Pushmelding verzonden naar ${sentCount} apparaten.`
+        `Pushmelding verstuurd. ${sentCount} apparaten bereikt.`
       );
 
     } catch (error) {
@@ -1802,13 +1845,8 @@ try {
   firebaseAuth = getAuth(firebaseApp);
   firestore = getFirestore(firebaseApp);
 
-  firebaseFunctions = getFunctions(
-    firebaseApp,
-    "europe-west1"
-  );
-
   console.log(
-    "Firebase Auth, Firestore en Functions gestart.",
+    "Firebase Auth en Firestore gestart.",
     {
       projectId: firebaseApp.options.projectId,
       appId: firebaseApp.options.appId,
