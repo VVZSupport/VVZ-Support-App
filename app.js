@@ -46,31 +46,9 @@ const firebaseConfig = {
   appId: "1:64817598943:web:17f7064f000c8a8d0bb46a"
 };
 
-const VAPID_KEY = BJYhisAC1wqxw5U416OQEPUMvShyIbC3CzHBepTBATMlNcdPoPzeqODF7JJg8u7Vy-tyW2pbdaqftgsKxTU8HWM
-function vapidKeyToUint8Array(base64String) {
-  const padding = "=".repeat((4 - base64String.length % 4) % 4);
-  const base64 = (base64String + padding)
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
+/* VAPID-SLEUTEL: rechtstreeks als tekst gebruiken */
+const VAPID_KEY = "BJYhisAC1wqxw5U416OQEPUMvShyIbC3CzHBepTBATMlNcdPoPzeqODF7JJg8u7Vy-tyW2pbdaqftgsKxTU8HWM";
 
-  const rawData = window.atob(base64);
-  const output = new Uint8Array(rawData.length);
-
-  for (let i = 0; i < rawData.length; ++i) {
-    output[i] = rawData.charCodeAt(i);
-  }
-
-  if (
-    output.length !== 65 ||
-    output[0] !== 4
-  ) {
-    throw new Error(
-      "De VAPID-sleutel is geen geldige P-256-public key."
-    );
-  }
-
-  return output;
-}
 const STORAGE_KEY = "vvz-notification-categories";
 const TOKEN_KEY = "vvz-fcm-registration-token";
 
@@ -1763,10 +1741,11 @@ document
         await signInAnonymously(firebaseAuth);
       }
 
+      /* VAPID-SLEUTEL WORDT RECHTSTREEKS DOORGEGEVEN */
       const token = await getToken(
         firebaseMessaging,
         {
-          vapidKey: vapidKeyToUint8Array(VAPID_KEY),
+          vapidKey: VAPID_KEY,
           serviceWorkerRegistration: registration
         }
       );
