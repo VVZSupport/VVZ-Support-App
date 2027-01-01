@@ -46,7 +46,7 @@ const firebaseConfig = {
   appId: "1:64817598943:web:17f7064f000c8a8d0bb46a"
 };
 
-const VAPID_KEY = "BFV5v1Laz1SaX3yGW5ZyL9l44FnMFPWtkxGI6CVNL65-OCFZ277nw-BmRAO-J-dUGMj5ZrF0rSCX4FXKjRF7FA4";
+const VAPID_KEY = BJYhisAC1wqxw5U416OQEPUMvShyIbC3CzHBepTBATMlNcdPoPzeqODF7JJg8u7Vy-tyW2pbdaqftgsKxTU8HWM
 function vapidKeyToUint8Array(base64String) {
   const padding = "=".repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding)
