@@ -1,3 +1,4 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 
 import {
@@ -45,10 +46,8 @@ const firebaseConfig = {
   appId: "1:64817598943:web:17f7064f000c8a8d0bb46a"
 };
 
-const VAPID_KEY = "BJYhisAC1wqxw5U416OQEPUMvShyIbC3CzHBepTBATMlNcdPoPzeqODF7JJg8u7Vy-tyW2pbdaqftgsKxTU8HWM";
-
-
-  
+const VAPID_KEY =
+  "BJYhisAC1wqxw5U416OQEPUMvShyIbC3CzHBepTBATMlNcdPoPzeqODF7JJg8u7Vy-tyW2pbdaqftgsKxTU8HWM";
 
 const STORAGE_KEY = "vvz-notification-categories";
 const TOKEN_KEY = "vvz-fcm-registration-token";
@@ -2117,7 +2116,6 @@ try {
 
   startLiveMatchListener();
 
-
   /* =====================================================
      FIREBASE MESSAGING STARTEN
   ===================================================== */
@@ -2158,6 +2156,7 @@ try {
                 ? `vvz-match-${payload.data.matchId}`
                 : "vvz-support-notification"
             });
+
           } catch (error) {
             console.error(
               "Pushmelding tonen mislukt:",
@@ -2168,27 +2167,6 @@ try {
       );
 
       console.log("Firebase Messaging gestart.");
-    })
-    .catch(error => {
-      console.warn(
-        "Firebase Messaging kon niet worden gestart:",
-        error
-      );
-    });
-
-      console.error(
-        "Pushmelding tonen mislukt:",
-        error
-      );
-    }
-  }
-);
-        }
-      );
-
-      console.log(
-        "Firebase Messaging gestart."
-      );
     })
     .catch(error => {
       console.warn(
