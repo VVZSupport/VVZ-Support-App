@@ -47,7 +47,30 @@ const firebaseConfig = {
 };
 
 const VAPID_KEY = "BFV5v1Laz1SaX3yGW5ZyL9l44FnMFPWtkxGI6CVNL65-OCFZ277nw-BmRAO-J-dUGMj5ZrF0rSCX4FXKjRF7FA4";
+function vapidKeyToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding)
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
 
+  const rawData = window.atob(base64);
+  const output = new Uint8Array(rawData.length);
+
+  for (let i = 0; i < rawData.length; ++i) {
+    output[i] = rawData.charCodeAt(i);
+  }
+
+  if (
+    output.length !== 65 ||
+    output[0] !== 4
+  ) {
+    throw new Error(
+      "De VAPID-sleutel is geen geldige P-256-public key."
+    );
+  }
+
+  return output;
+}
 const STORAGE_KEY = "vvz-notification-categories";
 const TOKEN_KEY = "vvz-fcm-registration-token";
 
@@ -1743,7 +1766,7 @@ document
       const token = await getToken(
         firebaseMessaging,
         {
-          vapidKey: VAPID_KEY,
+          vapidKey: vapidKeyToUint8Array(VAPID_KEY),
           serviceWorkerRegistration: registration
         }
       );
