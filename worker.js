@@ -15,7 +15,6 @@ function response(data, status = 200) {
   });
 }
 
-// Ondersteunt zowel tekst als binaire gegevens.
 function base64url(input) {
   const bytes = typeof input === "string"
     ? new TextEncoder().encode(input)
@@ -35,6 +34,7 @@ function pemToBytes(pem) {
     .replace(/-----BEGIN PRIVATE KEY-----/, "")
     .replace(/-----END PRIVATE KEY-----/, "")
     .replace(/\s/g, "");
+
   const binary = atob(clean);
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
@@ -95,7 +95,9 @@ async function getGoogleAccessToken(serviceAccount) {
   const data = await result.json();
 
   if (!result.ok || !data.access_token) {
-    throw new Error("Google-toegang kon niet worden verkregen.");
+    throw new Error(
+      `Google-toegang mislukt (HTTP ${result.status}).`
+    );
   }
 
   return data.access_token;
@@ -111,13 +113,21 @@ async function googleRequest(url, accessToken) {
   const data = await result.json();
 
   if (!result.ok) {
-    throw new Error("Firebase-toegang is mislukt.");
+    throw new Error(
+      `Firebase-aanvraag mislukt (HTTP ${result.status}).`
+    );
   }
 
   return data;
 }
 
-async function sendPush(accessToken, projectId, token, message, matchId) {
+async function sendPush(
+  accessToken,
+  projectId,
+  token,
+  message,
+  matchId
+) {
   const result = await fetch(
     `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
     {
@@ -151,11 +161,22 @@ async function sendPush(accessToken, projectId, token, message, matchId) {
     }
   );
 
+  if (!result.ok) {
+    const errorText = await result.text();
+    console.error(
+      "FCM verzendfout:",
+      result.status,
+      errorText
+    );
+  }
+
   return result.ok;
 }
 
 export default {
   async fetch(request, env) {
+    let currentStage = "start";
+
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
@@ -164,41 +185,76 @@ export default {
     }
 
     if (request.method !== "POST") {
-      return response({ error: "Methode niet toegestaan." }, 405);
+      return response({
+        error: "Methode niet toegestaan.",
+      }, 405);
     }
 
     try {
-      const authorization = request.headers.get("Authorization") || "";
-      const idToken = authorization.replace(/^Bearer\s+/i, "");
+      currentStage = "inloggen-controleren";
+
+      const authorization =
+        request.headers.get("Authorization") || "";
+
+      const idToken = authorization.replace(
+        /^Bearer\s+/i,
+        ""
+      );
 
       if (!idToken) {
-        return response({ error: "Je bent niet ingelogd." }, 401);
+        return response({
+          error: "Je bent niet ingelogd.",
+        }, 401);
       }
 
-      if (!env.FIREBASE_SERVICE_ACCOUNT_JSON || !env.FIREBASE_WEB_API_KEY) {
-        return response({ error: "Serverinstellingen ontbreken." }, 500);
+      if (
+        !env.FIREBASE_SERVICE_ACCOUNT_JSON ||
+        !env.FIREBASE_WEB_API_KEY
+      ) {
+        return response({
+          error: "Serverinstellingen ontbreken.",
+        }, 500);
       }
 
-      const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+      currentStage = "service-account";
+
+      const serviceAccount = JSON.parse(
+        env.FIREBASE_SERVICE_ACCOUNT_JSON
+      );
+
       const projectId = serviceAccount.project_id;
 
       if (projectId !== "vvz-support") {
-        return response({ error: "Onjuist Firebase-project." }, 500);
+        return response({
+          error: "Onjuist Firebase-project.",
+        }, 500);
       }
+
+      currentStage = "bericht-controleren";
 
       const body = await request.json();
       const matchId = String(body.matchId || "");
       const message = String(body.message || "").trim();
 
-      if (!matchId || !message || message.length > 300) {
-        return response({ error: "Wedstrijd of bericht ontbreekt." }, 400);
+      if (
+        !matchId ||
+        !message ||
+        message.length > 300
+      ) {
+        return response({
+          error: "Wedstrijd of bericht ontbreekt.",
+        }, 400);
       }
+
+      currentStage = "firebase-login-controleren";
 
       const authResult = await fetch(
         `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_WEB_API_KEY}`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({ idToken }),
         }
       );
@@ -207,21 +263,36 @@ export default {
       const user = authData.users?.[0];
 
       if (!authResult.ok || !user?.localId) {
-        return response({ error: "Inloggen is niet geldig." }, 401);
+        return response({
+          error: "Inloggen is niet geldig.",
+        }, 401);
       }
 
-      const accessToken = await getGoogleAccessToken(serviceAccount);
+      currentStage = "google-access-token";
+
+      const accessToken =
+        await getGoogleAccessToken(serviceAccount);
+
+      currentStage = "admin-controle";
 
       const adminUrl =
         `https://firestore.googleapis.com/v1/projects/${projectId}` +
         `/databases/(default)/documents/Admins/${user.localId}`;
 
-      const adminDoc = await googleRequest(adminUrl, accessToken);
+      const adminDoc = await googleRequest(
+        adminUrl,
+        accessToken
+      );
+
       const role = adminDoc.fields?.Role?.stringValue;
 
       if (!["Owner", "Admin"].includes(role)) {
-        return response({ error: "Geen beheerderstoegang." }, 403);
+        return response({
+          error: "Geen beheerderstoegang.",
+        }, 403);
       }
+
+      currentStage = "devices-ophalen";
 
       let documents = [];
       let pageToken = "";
@@ -233,10 +304,20 @@ export default {
         );
 
         url.searchParams.set("pageSize", "1000");
-        if (pageToken) url.searchParams.set("pageToken", pageToken);
 
-        const page = await googleRequest(url.toString(), accessToken);
-        documents = documents.concat(page.documents || []);
+        if (pageToken) {
+          url.searchParams.set("pageToken", pageToken);
+        }
+
+        const page = await googleRequest(
+          url.toString(),
+          accessToken
+        );
+
+        documents = documents.concat(
+          page.documents || []
+        );
+
         pageToken = page.nextPageToken || "";
       } while (pageToken);
 
@@ -246,6 +327,8 @@ export default {
           token: doc.fields?.token?.stringValue,
         }))
         .filter(item => item.token);
+
+      currentStage = "push-versturen";
 
       let sent = 0;
       let failed = 0;
@@ -260,9 +343,16 @@ export default {
             matchId
           );
 
-          if (success) sent++;
-          else failed++;
-        } catch {
+          if (success) {
+            sent++;
+          } else {
+            failed++;
+          }
+        } catch (error) {
+          console.error(
+            "Push naar apparaat mislukt:",
+            error
+          );
           failed++;
         }
       }
@@ -275,8 +365,17 @@ export default {
       });
 
     } catch (error) {
+      console.error(
+        "VVZ Push fout:",
+        currentStage,
+        error
+      );
+
       return response({
-        error: "Versturen is mislukt. Controleer de serverinstellingen.",
+        success: false,
+        error: "Internal",
+        stage: currentStage,
+        details: String(error?.message || error),
       }, 500);
     }
   },
