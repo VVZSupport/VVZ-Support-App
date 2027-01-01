@@ -1,11 +1,9 @@
-
-const CACHE = "vvz-support-v8";
-
+const CACHE = "vvz-support-v9";
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./style.css",
-  "./app.js?v=2",
+  "./app.js",
   "./manifest.webmanifest",
   "./VVZ%20Logo.png",
   "./IMG_7449.png",
@@ -22,17 +20,14 @@ const FILES_TO_CACHE = [
   "./IMG_7460.png",
   "./IMG_7461.png"
 ];
-
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
       cache.addAll(FILES_TO_CACHE)
     )
   );
-
   self.skipWaiting();
 });
-
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) =>
@@ -43,13 +38,10 @@ self.addEventListener("activate", (event) => {
       )
     )
   );
-
   self.clients.claim();
 });
-
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-
   event.respondWith(
     fetch(event.request)
       .then((response) => {
