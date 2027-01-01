@@ -1,3 +1,4 @@
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://vvzsupport.github.io",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -14,10 +15,15 @@ function response(data, status = 200) {
   });
 }
 
+// Ondersteunt zowel tekst als binaire gegevens.
 function base64url(input) {
-  const bytes = new TextEncoder().encode(input);
+  const bytes = typeof input === "string"
+    ? new TextEncoder().encode(input)
+    : input;
+
   let binary = "";
   bytes.forEach(b => binary += String.fromCharCode(b));
+
   return btoa(binary)
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
@@ -69,7 +75,7 @@ async function getGoogleAccessToken(serviceAccount) {
   );
 
   const jwt = `${unsigned}.${base64url(
-    String.fromCharCode(...new Uint8Array(signature))
+    new Uint8Array(signature)
   )}`;
 
   const result = await fetch(
@@ -188,7 +194,6 @@ export default {
         return response({ error: "Wedstrijd of bericht ontbreekt." }, 400);
       }
 
-      // Controleer de Firebase-gebruiker.
       const authResult = await fetch(
         `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_WEB_API_KEY}`,
         {
@@ -207,7 +212,6 @@ export default {
 
       const accessToken = await getGoogleAccessToken(serviceAccount);
 
-      // Controleer of deze gebruiker beheerder is.
       const adminUrl =
         `https://firestore.googleapis.com/v1/projects/${projectId}` +
         `/databases/(default)/documents/Admins/${user.localId}`;
@@ -219,7 +223,6 @@ export default {
         return response({ error: "Geen beheerderstoegang." }, 403);
       }
 
-      // Haal alle apparaten met een geregistreerde push-token op.
       let documents = [];
       let pageToken = "";
 
