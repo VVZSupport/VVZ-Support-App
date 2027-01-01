@@ -1,4 +1,3 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 
 import {
@@ -46,8 +45,10 @@ const firebaseConfig = {
   appId: "1:64817598943:web:17f7064f000c8a8d0bb46a"
 };
 
-/* VAPID-SLEUTEL: rechtstreeks als tekst gebruiken */
 const VAPID_KEY = "BJYhisAC1wqxw5U416OQEPUMvShyIbC3CzHBepTBATMlNcdPoPzeqODF7JJg8u7Vy-tyW2pbdaqftgsKxTU8HWM";
+
+
+  
 
 const STORAGE_KEY = "vvz-notification-categories";
 const TOKEN_KEY = "vvz-fcm-registration-token";
@@ -1741,7 +1742,6 @@ document
         await signInAnonymously(firebaseAuth);
       }
 
-      /* VAPID-SLEUTEL WORDT RECHTSTREEKS DOORGEGEVEN */
       const token = await getToken(
         firebaseMessaging,
         {
