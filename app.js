@@ -1258,15 +1258,19 @@ function createAdminMatchCard(match) {
         result = await response.json();
       } catch {
         throw new Error(
-          "De pushdienst gaf geen geldig antwoord."
+          `De pushdienst gaf geen geldig antwoord. HTTP-status: ${response.status}.`
         );
       }
 
       if (!response.ok || result.success === false) {
-        throw new Error(
-          result.error ||
-          `Pushmelding versturen mislukt (HTTP ${response.status}).`
-        );
+        const errorMessage = [
+          result.error || "Pushmelding versturen mislukt.",
+          `HTTP-status: ${response.status}`,
+          result.stage ? `Stap: ${result.stage}` : "",
+          result.details ? `Details: ${result.details}` : ""
+        ].filter(Boolean).join("\n");
+
+        throw new Error(errorMessage);
       }
 
       const sentCount =
@@ -1298,9 +1302,9 @@ function createAdminMatchCard(match) {
       pushButton.disabled = false;
       pushButton.textContent = "Opnieuw proberen";
 
-      showToast(
-        error.message ||
-        "Pushmelding versturen is mislukt."
+      window.alert(
+        "Pushmelding versturen mislukt:\n\n" +
+        (error.message || "Onbekende fout")
       );
     }
   });
