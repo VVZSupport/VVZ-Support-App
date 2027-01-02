@@ -2421,6 +2421,7 @@ try {
         }
 
         showAdminState(user);
+        loadFollowedTeams(user);
 
         if (isAdmin) {
           console.log(
@@ -2547,6 +2548,8 @@ try {
 ===================================================== */
 
 loadPreferences();
+followedTeams = readFollowedTeams();
+renderTeamRoute();
 
 categoryInputs.forEach(input => {
   input.addEventListener(
