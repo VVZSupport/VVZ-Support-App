@@ -508,3 +508,81 @@ iframe{max-width:100%}
     flex-basis: 54px;
   }
 }
+
+/* =====================================================
+   VVZ TEAMPAGINA'S
+===================================================== */
+
+.teams-group-heading {
+  margin: 26px 0 12px;
+  color: #174D35;
+}
+
+.teams-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.team-card {
+  background: #fff;
+  border: 1px solid #e5e9e5;
+  border-radius: 14px;
+  padding: 15px;
+  min-width: 0;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+}
+
+.team-card h3 {
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.team-card .muted {
+  font-size: 12px;
+  min-height: 18px;
+}
+
+.team-card .primary-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-decoration: none;
+  font-size: 13px;
+  padding: 11px 8px;
+}
+
+.team-back-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: #174D35;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#teamDetail h2 {
+  color: #174D35;
+  overflow-wrap: anywhere;
+}
+
+#teamDetail h3 {
+  margin-top: 28px;
+}
+
+#teamDetail .primary-button,
+#teamDetail .secondary-button {
+  margin: 14px 0;
+}
+
+.team-live-matches {
+  display: grid;
+  gap: 12px;
+}
+
+@media (max-width: 380px) {
+  .teams-grid {
+    grid-template-columns: 1fr;
+  }
+}
