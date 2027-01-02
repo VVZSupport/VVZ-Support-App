@@ -1654,31 +1654,44 @@ function readPreferences() {
   }
 }
 
+
 async function savePreferences() {
   const categories = getPreferences();
 
+  // Voorkeuren eerst lokaal bewaren.
   try {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify(categories)
     );
+  } catch (error) {
+    console.error("Lokaal opslaan mislukt:", error);
+    showToast("Voorkeuren konden niet worden opgeslagen.");
+    return;
+  }
 
-    if (firebaseAuth?.currentUser) {
-      await saveDeviceData();
-    }
+  // Zonder push-token hoeven we nog niets naar Firestore te sturen.
+  const token = localStorage.getItem(TOKEN_KEY);
 
-    showToast(
-      "Je voorkeuren zijn opgeslagen."
-    );
+  if (!token) {
+    showToast("Voorkeuren opgeslagen op dit apparaat.");
+    return;
+  }
 
+  try {
+    await ensureFirebaseUser();
+    await saveDeviceData(token);
+
+    showToast("Voorkeuren opgeslagen.");
   } catch (error) {
     console.error(
-      "Voorkeuren opslaan mislukt:",
+      "Voorkeuren opslaan in Firebase mislukt:",
       error
     );
 
     showToast(
-      "Voorkeuren opslaan is niet gelukt."
+      "Lokaal opgeslagen. Firebase-fout: " +
+      (error.code || error.message || "Onbekende fout")
     );
   }
 }
