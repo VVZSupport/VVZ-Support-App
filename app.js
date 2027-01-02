@@ -2094,15 +2094,12 @@ async function saveDeviceData(token = null) {
   await setDoc(
     doc(firestore, "devices", uid),
     {
-      
-{
-  token: registrationToken,
-  categories: getPreferences(),
-  followedTeams: followedTeams,
-  updatedAt: serverTimestamp(),
-  platform: "web"
-},
-
+      token: registrationToken,
+      categories: getPreferences(),
+      followedTeams: followedTeams,
+      updatedAt: serverTimestamp(),
+      platform: "web"
+    },
     {
       merge: true
     }
