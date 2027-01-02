@@ -1,4 +1,3 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 
 import {
@@ -22,7 +21,6 @@ import {
   doc,
   setDoc,
   getDoc,
-  getDocFromServer,
   serverTimestamp,
   collection,
   addDoc,
@@ -77,6 +75,7 @@ let firestore = null;
 let isAdmin = false;
 let liveMatches = [];
 let adminCheckVersion = 0;
+let authReadyPromise = null;
 
 /* =====================================================
    ALGEMENE FUNCTIES
@@ -535,7 +534,6 @@ async function loadHomepage() {
     }
   }
 }
-
 /* =====================================================
    BEHEERDERSLOGIN
 ===================================================== */
@@ -602,7 +600,7 @@ function showAdminState(user) {
   if (isAdmin && user) {
     if (adminWelcome) {
       adminWelcome.textContent =
-        `Je bent ingelogd als ${user.email}.`;
+        `Je bent ingelogd als ${user.email || "beheerder"}.`;
     }
 
     renderAdminMatchManagement();
@@ -1053,7 +1051,6 @@ async function sendAutomaticPush(match, message) {
 
   return result.sentCount ?? result.sent ?? 0;
 }
-
 /* =====================================================
    BEHEERDERSCHERM - NIEUWE WEDSTRIJD
 ===================================================== */
@@ -1624,32 +1621,20 @@ function createAdminMatchCard(match) {
 
   return card;
 }
-
 /* =====================================================
    PUSHMELDINGEN - VOORKEUREN
 ===================================================== */
 
 function getPreferences() {
-  const checkboxes = document.querySelectorAll(
-    ".category-checkbox"
-  );
-
-  const categories = [];
-
-  checkboxes.forEach(checkbox => {
-    if (checkbox.checked) {
-      categories.push(checkbox.value);
-    }
-  });
-
-  return categories;
+  return categoryInputs
+    .filter(input => input.checked)
+    .map(input => input.dataset.category)
+    .filter(Boolean);
 }
 
 function readPreferences() {
   try {
-    const saved = localStorage.getItem(
-      "vvz-notification-categories"
-    );
+    const saved = localStorage.getItem(STORAGE_KEY);
 
     if (!saved) return [];
 
@@ -1669,27 +1654,22 @@ function readPreferences() {
   }
 }
 
-function savePreferences() {
+async function savePreferences() {
   const categories = getPreferences();
 
   try {
     localStorage.setItem(
-      "vvz-notification-categories",
+      STORAGE_KEY,
       JSON.stringify(categories)
     );
+
+    if (firebaseAuth?.currentUser) {
+      await saveDeviceData();
+    }
 
     showToast(
       "Je voorkeuren zijn opgeslagen."
     );
-
-    if (firebaseAuth?.currentUser) {
-      saveDeviceData().catch(error => {
-        console.error(
-          "Apparaatvoorkeuren opslaan mislukt:",
-          error
-        );
-      });
-    }
 
   } catch (error) {
     console.error(
@@ -1703,17 +1683,43 @@ function savePreferences() {
   }
 }
 
-/* Voorkeuren laden */
+/* VOORKEUREN LADEN */
 
 function loadPreferences() {
   const savedCategories = readPreferences();
 
-  document
-    .querySelectorAll(".category-checkbox")
-    .forEach(checkbox => {
-      checkbox.checked =
-        savedCategories.includes(checkbox.value);
-    });
+  categoryInputs.forEach(input => {
+    input.checked =
+      savedCategories.includes(input.dataset.category);
+  });
+}
+
+/* =====================================================
+   FIREBASE AUTH - GEBRUIKER BESCHIKBAAR MAKEN
+===================================================== */
+
+let anonymousSignInPromise = null;
+
+async function ensureFirebaseUser() {
+  if (!firebaseAuth) {
+    throw new Error(
+      "Firebase Authentication is nog niet beschikbaar."
+    );
+  }
+
+  if (firebaseAuth.currentUser) {
+    return firebaseAuth.currentUser;
+  }
+
+  if (!anonymousSignInPromise) {
+    anonymousSignInPromise = signInAnonymously(firebaseAuth)
+      .then(result => result.user)
+      .finally(() => {
+        anonymousSignInPromise = null;
+      });
+  }
+
+  return anonymousSignInPromise;
 }
 
 /* =====================================================
@@ -1723,15 +1729,13 @@ function loadPreferences() {
 async function saveDeviceData(token = null) {
   if (!firebaseAuth?.currentUser || !firestore) {
     throw new Error(
-      "Je bent niet ingelogd."
+      "Er is geen Firebase-gebruiker beschikbaar."
     );
   }
 
   const registrationToken =
     token ||
-    localStorage.getItem(
-      "vvz-fcm-registration-token"
-    );
+    localStorage.getItem(TOKEN_KEY);
 
   if (!registrationToken) {
     throw new Error(
@@ -1760,23 +1764,47 @@ async function saveDeviceData(token = null) {
 }
 
 /* =====================================================
+   SERVICE WORKER - REGISTRATIE
+===================================================== */
+
+let serviceWorkerRegistrationPromise = null;
+
+async function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) {
+    throw new Error(
+      "Deze browser ondersteunt geen service workers."
+    );
+  }
+
+  if (!serviceWorkerRegistrationPromise) {
+    serviceWorkerRegistrationPromise =
+      navigator.serviceWorker.register("./sw.js")
+        .then(async registration => {
+          await navigator.serviceWorker.ready;
+
+          console.log(
+            "Service worker geregistreerd:",
+            registration.scope
+          );
+
+          return registration;
+        })
+        .catch(error => {
+          serviceWorkerRegistrationPromise = null;
+          throw error;
+        });
+  }
+
+  return serviceWorkerRegistrationPromise;
+}
+
+/* =====================================================
    PUSHMELDINGEN - TOKENHULP
 ===================================================== */
 
 async function showTokenTools() {
-  if (!firebaseAuth?.currentUser) {
-    showToast(
-      "Log eerst in voordat je pushmeldingen inschakelt."
-    );
-    return;
-  }
-
   try {
-    if (!("serviceWorker" in navigator)) {
-      throw new Error(
-        "Deze browser ondersteunt geen service workers."
-      );
-    }
+    await ensureFirebaseUser();
 
     if (!("Notification" in window)) {
       throw new Error(
@@ -1785,7 +1813,7 @@ async function showTokenTools() {
     }
 
     const registration =
-      await navigator.serviceWorker.ready;
+      await registerServiceWorker();
 
     if (!registration) {
       throw new Error(
@@ -1815,21 +1843,12 @@ async function showTokenTools() {
 ===================================================== */
 
 const enableNotificationsButton =
-  document.getElementById(
-    "enableNotificationsButton"
-  );
+  document.getElementById("enableNotifications");
 
 if (enableNotificationsButton) {
   enableNotificationsButton.addEventListener(
     "click",
     async () => {
-      if (!firebaseAuth?.currentUser) {
-        showToast(
-          "Log eerst in om pushmeldingen in te schakelen."
-        );
-        return;
-      }
-
       enableNotificationsButton.disabled = true;
 
       enableNotificationsButton.textContent =
@@ -1850,6 +1869,8 @@ if (enableNotificationsButton) {
             "Toestemming voor meldingen is niet gegeven."
           );
         }
+
+        await ensureFirebaseUser();
 
         const registration =
           await showTokenTools();
@@ -1881,7 +1902,7 @@ if (enableNotificationsButton) {
         }
 
         localStorage.setItem(
-          "vvz-fcm-registration-token",
+          TOKEN_KEY,
           token
         );
 
@@ -1920,27 +1941,26 @@ if (enableNotificationsButton) {
 ===================================================== */
 
 const testNotificationButton =
-  document.getElementById(
-    "testNotificationButton"
-  );
+  document.getElementById("testNotification");
 
 if (testNotificationButton) {
   testNotificationButton.addEventListener(
     "click",
     async () => {
+      testNotificationButton.disabled = true;
+
       try {
         if (
           !("Notification" in window) ||
           Notification.permission !== "granted"
         ) {
-          showToast(
+          throw new Error(
             "Schakel eerst pushmeldingen in."
           );
-          return;
         }
 
         const registration =
-          await navigator.serviceWorker.ready;
+          await registerServiceWorker();
 
         await registration.showNotification(
           "VVZ Support",
@@ -1963,80 +1983,12 @@ if (testNotificationButton) {
         );
 
         showToast(
+          error.message ||
           "Testmelding kon niet worden getoond."
-        );
-      }
-    }
-  );
-}
-
-/* =====================================================
-   PUSHMELDINGEN - HANDMATIGE MELDING
-===================================================== */
-
-const notifyButton =
-  document.getElementById("notifyBtn");
-
-if (notifyButton) {
-  notifyButton.addEventListener(
-    "click",
-    async () => {
-      if (!isAdmin || !firebaseAuth?.currentUser) {
-        showToast(
-          "Alleen beheerders kunnen meldingen versturen."
-        );
-        return;
-      }
-
-      const messageInput =
-        document.getElementById("notificationMessage");
-
-      const message =
-        messageInput?.value.trim();
-
-      if (!message) {
-        showToast(
-          "Vul eerst een bericht in."
-        );
-        return;
-      }
-
-      const matchId =
-        liveMatches[0]?.id || "algemeen";
-
-      notifyButton.disabled = true;
-      notifyButton.textContent =
-        "Melding versturen...";
-
-      try {
-        const sent = await sendAutomaticPush(
-          { id: matchId },
-          message
-        );
-
-        showToast(
-          `Pushmelding verstuurd naar ${sent} apparaten.`
-        );
-
-        if (messageInput) {
-          messageInput.value = "";
-        }
-
-      } catch (error) {
-        console.error(
-          "Handmatige pushmelding mislukt:",
-          error
-        );
-
-        showToast(
-          "Pushmelding versturen mislukt: " +
-          error.message
         );
 
       } finally {
-        notifyButton.disabled = false;
-        notifyButton.textContent =
-          "Verstuur pushmelding";
+        testNotificationButton.disabled = false;
       }
     }
   );
@@ -2057,15 +2009,40 @@ try {
     "Firebase is gestart."
   );
 
+  /* SERVICE WORKER METEEN REGISTREREN */
+
+  registerServiceWorker().catch(error => {
+    console.error(
+      "Service worker registreren mislukt:",
+      error
+    );
+  });
+
   /* INLOGSTATUS CONTROLEREN */
 
   onAuthStateChanged(
     firebaseAuth,
     async user => {
+      const checkVersion = ++adminCheckVersion;
+
       isAdmin = false;
 
       if (!user) {
         showAdminState(null);
+
+        try {
+          await ensureFirebaseUser();
+        } catch (error) {
+          console.error(
+            "Anoniem aanmelden mislukt:",
+            error
+          );
+
+          setStatus(
+            "Apparaat aanmelden is niet gelukt. Controleer je internetverbinding."
+          );
+        }
+
         return;
       }
 
@@ -2078,6 +2055,10 @@ try {
 
         const adminSnapshot =
           await getDoc(adminReference);
+
+        if (checkVersion !== adminCheckVersion) {
+          return;
+        }
 
         if (adminSnapshot.exists()) {
           const adminData =
@@ -2098,6 +2079,10 @@ try {
         }
 
       } catch (error) {
+        if (checkVersion !== adminCheckVersion) {
+          return;
+        }
+
         console.error(
           "Beheerderscontrole mislukt:",
           error
@@ -2143,13 +2128,13 @@ try {
             payload?.notification?.body ||
             "Er is een nieuw bericht.";
 
-          /* Melding in de app tonen */
+          /* MELDING IN DE APP TONEN */
 
           showToast(
             `${title}: ${body}`
           );
 
-          /* Ook een melding op het toestel tonen */
+          /* OOK EEN MELDING OP HET TOESTEL TONEN */
 
           if (
             "Notification" in window &&
@@ -2158,7 +2143,7 @@ try {
           ) {
             try {
               const registration =
-                await navigator.serviceWorker.ready;
+                await registerServiceWorker();
 
               await registration.showNotification(
                 title,
@@ -2213,40 +2198,9 @@ try {
 
 loadPreferences();
 
-document
-  .querySelectorAll(".category-checkbox")
-  .forEach(checkbox => {
-    checkbox.addEventListener(
-      "change",
-      savePreferences
-    );
-  });
-
-/* =====================================================
-   SERVICE WORKER REGISTREREN
-===================================================== */
-
-if ("serviceWorker" in navigator) {
-  window.addEventListener(
-    "load",
-    async () => {
-      try {
-        const registration =
-          await navigator.serviceWorker.register(
-            "./sw.js"
-          );
-
-        console.log(
-          "Service worker geregistreerd:",
-          registration.scope
-        );
-
-      } catch (error) {
-        console.error(
-          "Service worker registreren mislukt:",
-          error
-        );
-      }
-    }
+categoryInputs.forEach(input => {
+  input.addEventListener(
+    "change",
+    savePreferences
   );
-}
+});
