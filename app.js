@@ -2132,17 +2132,47 @@ try {
       firebaseMessaging = getMessaging(firebaseApp);
 
       onMessage(
-        firebaseMessaging,
-        async payload => {
-          const title =
-            payload?.notification?.title ||
-            "VVZ Support";
+  firebaseMessaging,
+  async (payload) => {
+    const title =
+      payload?.notification?.title ||
+      "VVZ Support";
 
-          const body =
-            payload?.notification?.body ||
-            "Er is een nieuw bericht.";
+    const body =
+      payload?.notification?.body ||
+      "Er is een nieuw bericht.";
 
-          showToast(`${title}: ${body}`);
+    showToast(`${title}: ${body}`);
+
+    if (
+      "Notification" in window &&
+      Notification.permission === "granted" &&
+      "serviceWorker" in navigator
+    ) {
+      try {
+        const registration =
+          await navigator.serviceWorker.ready;
+
+        await registration.showNotification(title, {
+          body: body,
+          icon: "./icon-192.png",
+          badge: "./icon-192.png",
+          tag: payload.data?.matchId
+            ? `vvz-match-${payload.data.matchId}`
+            : "vvz-support-notification",
+          data: {
+            url: "https://vvzsupport.github.io/VVZ-Support-App/"
+          }
+        });
+      } catch (error) {
+        console.error(
+          "iPhone-melding tonen mislukt:",
+          error
+        );
+      }
+    }
+  }
+);
 
           try {
             const registration =
