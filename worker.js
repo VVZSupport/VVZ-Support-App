@@ -121,6 +121,10 @@ async function googleRequest(url, accessToken) {
   return data;
 }
 
+/* =====================================================
+   PUSHMELDING VERSTUREN
+===================================================== */
+
 async function sendPush(
   accessToken,
   projectId,
@@ -138,7 +142,7 @@ async function sendPush(
       },
       body: JSON.stringify({
         message: {
-          token,
+          token: token,
           notification: {
             title: "VVZ Support",
             body: message,
@@ -146,32 +150,32 @@ async function sendPush(
           data: {
             matchId: String(matchId),
           },
-          webpush: {
-            notification: {
-              icon: "/icon-192.png",
-              badge: "/icon-192.png",
-              tag: `vvz-match-${matchId}`,
-            },
-            fcmOptions: {
-              link: "https://vvzsupport.github.io/VVZ-Support-App/",
-            },
-          },
         },
       }),
     }
   );
 
+  const responseText = await result.text();
+
   if (!result.ok) {
-    const errorText = await result.text();
     console.error(
       "FCM verzendfout:",
       result.status,
-      errorText
+      responseText
+    );
+  } else {
+    console.log(
+      "FCM bericht geaccepteerd:",
+      responseText
     );
   }
 
   return result.ok;
 }
+
+/* =====================================================
+   HOOFDPROGRAMMA
+===================================================== */
 
 export default {
   async fetch(request, env) {
