@@ -110,15 +110,54 @@ async function googleRequest(url, accessToken) {
     },
   });
 
-  const data = await result.json();
+  const text = await result.text();
+
+  let data = {};
+
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error("Firebase gaf geen geldig antwoord.");
+  }
 
   if (!result.ok) {
     throw new Error(
-      `Firebase-aanvraag mislukt (HTTP ${result.status}).`
+      `Firebase-aanvraag mislukt (HTTP ${result.status}): ` +
+      (data.error?.message || "Onbekende fout")
     );
   }
 
   return data;
+}
+
+/* =====================================================
+   FIRESTORE-HULPFUNCTIES
+===================================================== */
+
+function getStringField(document, fieldName) {
+  return document.fields?.[fieldName]?.stringValue || "";
+}
+
+function getArrayField(document, fieldName) {
+  const values =
+    document.fields?.[fieldName]?.arrayValue?.values || [];
+
+  return values
+    .map(item => item.stringValue)
+    .filter(value => typeof value === "string");
+}
+
+async function getMatch(
+  accessToken,
+  projectId,
+  matchId
+) {
+  const url =
+    `https://firestore.googleapis.com/v1/projects/${projectId}` +
+    `/databases/(default)/documents/liveMatches/` +
+    encodeURIComponent(matchId);
+
+  return googleRequest(url, accessToken);
 }
 
 /* =====================================================
@@ -130,7 +169,9 @@ async function sendPush(
   projectId,
   token,
   message,
-  matchId
+  matchId,
+  teamId,
+  teamName
 ) {
   const result = await fetch(
     `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
@@ -142,13 +183,17 @@ async function sendPush(
       },
       body: JSON.stringify({
         message: {
-          token: token,
+          token,
           notification: {
             title: "VVZ Support",
             body: message,
           },
           data: {
             matchId: String(matchId),
+            teamId: String(teamId),
+            teamName: String(teamName || ""),
+            url: "https://vvzsupport.github.io/VVZ-Support-App/#team/" +
+              encodeURIComponent(teamId),
           },
         },
       }),
@@ -237,7 +282,7 @@ export default {
       currentStage = "bericht-controleren";
 
       const body = await request.json();
-      const matchId = String(body.matchId || "");
+      const matchId = String(body.matchId || "").trim();
       const message = String(body.message || "").trim();
 
       if (
@@ -288,13 +333,36 @@ export default {
         accessToken
       );
 
-      const role = adminDoc.fields?.Role?.stringValue;
+      const role = getStringField(adminDoc, "Role");
 
       if (!["Owner", "Admin"].includes(role)) {
         return response({
           error: "Geen beheerderstoegang.",
         }, 403);
       }
+
+      /* WEDSTRIJD OPHALEN EN TEAM CONTROLEREN */
+
+      currentStage = "wedstrijd-team-ophalen";
+
+      const matchDoc = await getMatch(
+        accessToken,
+        projectId,
+        matchId
+      );
+
+      const teamId = getStringField(matchDoc, "teamId");
+      const teamName = getStringField(matchDoc, "teamName");
+
+      if (!teamId) {
+        return response({
+          success: false,
+          error: "Deze wedstrijd is nog niet aan een team gekoppeld.",
+          details: "Koppel de wedstrijd aan een team voordat je een pushmelding verstuurt.",
+        }, 400);
+      }
+
+      /* APPARATEN OPHALEN */
 
       currentStage = "devices-ophalen";
 
@@ -325,26 +393,39 @@ export default {
         pageToken = page.nextPageToken || "";
       } while (pageToken);
 
-      const tokens = documents
-        .map(doc => ({
-          name: doc.name,
-          token: doc.fields?.token?.stringValue,
+      /* ALLEEN VOLGERS VAN DIT TEAM SELECTEREN */
+
+      const followers = documents
+        .map(document => ({
+          name: document.name,
+          token: getStringField(document, "token"),
+          followedTeams: getArrayField(
+            document,
+            "followedTeams"
+          ),
         }))
-        .filter(item => item.token);
+        .filter(device =>
+          device.token &&
+          device.followedTeams.includes(teamId)
+        );
+
+      /* PUSH NAAR DE GESELECTEERDE VOLGERS */
 
       currentStage = "push-versturen";
 
       let sent = 0;
       let failed = 0;
 
-      for (const device of tokens) {
+      for (const device of followers) {
         try {
           const success = await sendPush(
             accessToken,
             projectId,
             device.token,
             message,
-            matchId
+            matchId,
+            teamId,
+            teamName
           );
 
           if (success) {
@@ -357,15 +438,21 @@ export default {
             "Push naar apparaat mislukt:",
             error
           );
+
           failed++;
         }
       }
 
       return response({
         success: true,
+        teamId,
+        teamName,
         sent,
         failed,
-        attempted: tokens.length,
+        attempted: followers.length,
+        message: followers.length
+          ? "Melding alleen naar volgers van dit team verstuurd."
+          : "Er zijn nog geen apparaten die dit team volgen.",
       });
 
     } catch (error) {
