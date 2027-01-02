@@ -1,347 +1,203 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 
 import {
-
   getMessaging,
-
   getToken,
-
   onMessage,
-
   isSupported
-
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging.js";
 
 import {
-
   getAuth,
-
   signInAnonymously,
-
   signInWithEmailAndPassword,
-
   signOut,
-
   onAuthStateChanged,
-
   getIdToken
-
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 
 import {
-
   getFirestore,
-
   doc,
-
   setDoc,
-
   getDoc,
-
   getDocFromServer,
-
   serverTimestamp,
-
   collection,
-
   addDoc,
-
   onSnapshot,
-
   updateDoc,
-
   deleteDoc,
-
   arrayUnion,
-
   increment
-
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
 /* =====================================================
-
    FIREBASE CONFIGURATIE
-
 ===================================================== */
 
 const firebaseConfig = {
-
   apiKey: "AIzaSyC_4JVD5kI9hyl18OLWcsPNdDKwDp3Mr00",
-
   authDomain: "vvz-support.firebaseapp.com",
-
   projectId: "vvz-support",
-
   storageBucket: "vvz-support.firebasestorage.app",
-
   messagingSenderId: "64817598943",
-
   appId: "1:64817598943:web:17f7064f000c8a8d0bb46a"
-
 };
 
 const VAPID_KEY =
-
   "BJYhisAC1wqxw5U416OQEPUMvShyIbC3CzHBepTBATMlNcdPoPzeqODF7JJg8u7Vy-tyW2pbdaqftgsKxTU8HWM";
 
 const STORAGE_KEY = "vvz-notification-categories";
-
 const TOKEN_KEY = "vvz-fcm-registration-token";
 
 const APP_URL =
-
   "https://vvzsupport.github.io/VVZ-Support-App/";
 
 const PUSH_WORKER_URL =
-
   "https://vvz-support-push.vvztv3686.workers.dev/";
 
 /* =====================================================
-
    ALGEMENE VARIABELEN
-
 ===================================================== */
 
 const toast = document.getElementById("toast");
-
 const statusEl = document.getElementById("notificationStatus");
 
 const categoryInputs = [
-
   ...document.querySelectorAll("[data-category]")
-
 ];
 
 let firebaseApp = null;
-
 let firebaseMessaging = null;
-
 let firebaseAuth = null;
-
 let firestore = null;
 
 let isAdmin = false;
-
 let liveMatches = [];
-
 let adminCheckVersion = 0;
 
 /* =====================================================
-
    ALGEMENE FUNCTIES
-
 ===================================================== */
 
 function showToast(message) {
-
   if (!toast) return;
 
   toast.textContent = message;
-
   toast.classList.add("show");
 
   window.setTimeout(() => {
-
     toast.classList.remove("show");
-
   }, 2800);
-
 }
 
 function setStatus(message) {
-
   if (statusEl) {
-
     statusEl.textContent = message;
-
   }
-
 }
 
 function createTextElement(tag, className, text) {
-
   const element = document.createElement(tag);
 
   if (className) {
-
     element.className = className;
-
   }
 
   element.textContent = text || "";
 
   return element;
-
 }
 
 /* =====================================================
-
    CLUBLOGO'S
-
 ===================================================== */
 
 const CLUB_LOGOS = [
-
   {
-
     name: "VV Zwaagwesteinde",
-
     aliases: ["zwaagwesteinde"],
-
     src: "./VVZ%20Logo.png"
-
   },
-
   {
-
     name: "VV Drachten",
-
     aliases: ["drachten"],
-
     src: "./IMG_7449.png"
-
   },
-
   {
-
     name: "VEV '67",
-
     aliases: ["vev 67"],
-
     src: "./IMG_7450.png"
-
   },
-
   {
-
     name: "VV Oerterp",
-
     aliases: ["oerterp"],
-
     src: "./IMG_7451.png"
-
   },
-
   {
-
     name: "VV ONT",
-
     aliases: ["ont"],
-
     src: "./IMG_7452.png"
-
   },
-
   {
-
     name: "VV Aduard 2000",
-
     aliases: ["aduard 2000"],
-
     src: "./IMG_7453.png"
-
   },
-
   {
-
     name: "VV Niekerk",
-
     aliases: ["niekerk"],
-
     src: "./IMG_7454.png"
-
   },
-
   {
-
     name: "VV Opende",
-
     aliases: ["opende"],
-
     src: "./IMG_7455.png"
-
   },
-
   {
-
     name: "VV Zuidhorn",
-
     aliases: ["zuidhorn"],
-
     src: "./IMG_7456.png"
-
   },
-
   {
-
     name: "VV ONR",
-
     aliases: ["onr"],
-
     src: "./IMG_7457.png"
-
   },
-
   {
-
     name: "FC Grootegast",
-
     aliases: ["grootegast"],
-
     src: "./IMG_7458.png"
-
   },
-
   {
-
     name: "Be Quick Dokkum",
-
     aliases: ["be quick dokkum", "bequick dokkum"],
-
     src: "./IMG_7459.png"
-
   },
-
   {
-
     name: "VV Noordbergum",
-
     aliases: ["noordbergum"],
-
     src: "./IMG_7460.png"
-
   },
-
   {
-
     name: "SV Oosterwolde",
-
     aliases: ["oosterwolde"],
-
     src: "./IMG_7461.png"
-
   }
-
 ];
 
 function normalizeClubName(value) {
-
   return String(value || "")
-
     .normalize("NFD")
-
     .replace(/[\u0300-\u036f]/g, "")
-
     .toLowerCase()
-
     .replace(/[^a-z0-9]+/g, " ")
-
     .trim();
-
 }
 
 function findClubLogo(teamName) {
-
   const normalized = normalizeClubName(teamName);
 
   if (!normalized) return "";
@@ -349,157 +205,101 @@ function findClubLogo(teamName) {
   const words = normalized.split(" ");
 
   const club = CLUB_LOGOS.find(item =>
-
     item.aliases.some(alias => {
-
       const aliasWords =
-
         normalizeClubName(alias).split(" ");
 
       return aliasWords.every(word =>
-
         words.includes(word)
-
       );
-
     })
-
   );
 
   return club ? club.src : "";
-
 }
 
 function getInitials(teamName) {
-
   const words = String(teamName || "")
-
     .trim()
-
     .split(/\s+/)
-
     .filter(Boolean);
 
   if (!words.length) return "?";
 
   const meaningful = words.filter(word =>
-
     !["vv", "sv", "fc", "sc"].includes(
-
       word.toLowerCase()
-
     )
-
   );
 
   if (meaningful.length >= 2) {
-
     return meaningful
-
       .slice(0, 2)
-
       .map(word => word[0])
-
       .join("")
-
       .toUpperCase();
-
   }
 
   return words[0].substring(0, 3).toUpperCase();
-
 }
 
 function createTeamSide(teamName) {
-
   const side = document.createElement("div");
-
   side.className = "home-team-side";
 
   const logoBox = document.createElement("div");
-
   logoBox.className = "home-team-logo-box";
 
   const logoUrl = findClubLogo(teamName);
 
   if (logoUrl) {
-
     const image = document.createElement("img");
 
     image.className = "home-team-logo";
-
     image.src = logoUrl;
-
     image.alt = `Logo ${teamName}`;
-
     image.loading = "eager";
 
     image.addEventListener("error", () => {
-
       const placeholder = createTextElement(
-
         "span",
-
         "home-team-placeholder",
-
         getInitials(teamName)
-
       );
 
       image.replaceWith(placeholder);
-
     });
 
     logoBox.appendChild(image);
 
   } else {
-
     logoBox.appendChild(
-
       createTextElement(
-
         "span",
-
         "home-team-placeholder",
-
         getInitials(teamName)
-
       )
-
     );
-
   }
 
   const name = createTextElement(
-
     "span",
-
     "home-team-name",
-
     teamName || "Onbekende club"
-
   );
 
   side.append(logoBox, name);
 
   return side;
-
 }
 
 function renderMatchup(
-
   containerId,
-
   homeName,
-
   awayName,
-
   centerText
-
 ) {
-
   const container =
-
     document.getElementById(containerId);
 
   if (!container) return;
@@ -507,359 +307,234 @@ function renderMatchup(
   container.replaceChildren();
 
   if (!homeName && !awayName) {
-
     container.hidden = true;
-
     return;
-
   }
 
   container.hidden = false;
 
   container.append(
-
     createTeamSide(homeName || "Thuisploeg"),
-
     createTextElement(
-
       "span",
-
       "home-team-center",
-
       centerText || "VS"
-
     ),
-
     createTeamSide(awayName || "Uitploeg")
-
   );
-
 }
 
 /* =====================================================
-
    HOMEPAGEGEGEVENS
-
 ===================================================== */
 
 function setHomepageLink(id, url, fallback) {
-
   const link = document.getElementById(id);
 
   if (!link) return;
 
   try {
-
     const parsedUrl = new URL(url);
 
     if (parsedUrl.protocol !== "https:") {
-
       throw new Error("Ongeldige link");
-
     }
 
     link.href = parsedUrl.href;
-
     link.target = "_blank";
-
     link.rel = "noopener noreferrer";
 
   } catch {
-
     link.href = fallback;
-
     link.removeAttribute("target");
-
     link.removeAttribute("rel");
-
   }
-
 }
 
 function formatMatchDate(dateValue) {
-
   if (!dateValue) return "";
 
   let date;
 
   if (typeof dateValue?.toDate === "function") {
-
     date = dateValue.toDate();
 
   } else if (typeof dateValue?.seconds === "number") {
-
     date = new Date(dateValue.seconds * 1000);
 
   } else {
-
     date = new Date(dateValue);
-
   }
 
   if (Number.isNaN(date.getTime())) return "";
 
   return new Intl.DateTimeFormat("nl-NL", {
-
     weekday: "long",
-
     day: "numeric",
-
     month: "long",
-
     year: "numeric",
-
     hour: "2-digit",
-
     minute: "2-digit",
-
     hour12: false
-
   }).format(date);
-
 }
 
 async function loadHomepage() {
-
   if (!firestore) return;
 
   try {
-
     const snapshot = await getDoc(
-
       doc(firestore, "public", "homepage")
-
     );
 
     if (!snapshot.exists()) {
-
       console.warn(
-
         "Er zijn nog geen homepagegegevens in Firebase."
-
       );
 
       const nextMatch =
-
         document.getElementById("homeNextMatch");
 
       const latestResult =
-
         document.getElementById("homeLatestResult");
 
       const latestNews =
-
         document.getElementById("homeLatestNews");
 
       if (nextMatch) {
-
         nextMatch.textContent =
-
           "Er staat nog geen wedstrijd gepland.";
-
       }
 
       if (latestResult) {
-
         latestResult.textContent =
-
           "Nog geen uitslag beschikbaar.";
-
       }
 
       if (latestNews) {
-
         latestNews.textContent =
-
           "Geen nieuwsbericht beschikbaar.";
-
       }
 
       return;
-
     }
 
     const data = snapshot.data();
-
     const nextMatch = data.nextMatch || {};
 
     const matchTitle =
-
       document.getElementById("homeNextMatch");
 
     const matchDate =
-
       document.getElementById("homeNextMatchDate");
 
     if (matchTitle) {
-
       matchTitle.textContent =
-
         nextMatch.name ||
-
         "Er staat nog geen wedstrijd gepland.";
-
     }
 
     if (matchDate) {
-
       matchDate.textContent =
-
         formatMatchDate(nextMatch.startDate);
-
     }
 
     renderMatchup(
-
       "homeNextMatchLogos",
-
       nextMatch.homeTeam,
-
       nextMatch.awayTeam,
-
       "VS"
-
     );
 
     setHomepageLink(
-
       "homeNextMatchLink",
-
       nextMatch.url,
-
       "#wedstrijden"
-
     );
 
     const result = data.latestResult || {};
 
     const resultTitle =
-
       document.getElementById("homeLatestResult");
 
     const resultScore =
-
       document.getElementById("homeLatestResultScore");
 
     if (resultTitle) {
-
       resultTitle.textContent =
-
         result.home && result.away
-
           ? `${result.home} - ${result.away}`
-
           : "Nog geen uitslag beschikbaar.";
-
     }
 
     if (resultScore) {
-
       resultScore.textContent = result.score || "";
-
     }
 
     renderMatchup(
-
       "homeLatestResultLogos",
-
       result.home,
-
       result.away,
-
       result.score || "-"
-
     );
 
     setHomepageLink(
-
       "homeLatestResultLink",
-
       result.url,
-
       "#wedstrijden"
-
     );
 
     const news = data.news || {};
 
     const newsTitle =
-
       document.getElementById("homeLatestNews");
 
     if (newsTitle) {
-
       newsTitle.textContent =
-
         news.title || "Geen nieuwsbericht beschikbaar.";
-
     }
 
     setHomepageLink(
-
       "homeLatestNewsLink",
-
       news.url,
-
       "https://www.vvzwaagwesteinde.nl/nieuws"
-
     );
 
     console.log(
-
       "VVZ Support homepagegegevens geladen."
-
     );
 
   } catch (error) {
-
     console.error(
-
       "Homepagegegevens laden mislukt:",
-
       error
-
     );
 
     const nextMatch =
-
       document.getElementById("homeNextMatch");
 
     const latestResult =
-
       document.getElementById("homeLatestResult");
 
     const latestNews =
-
       document.getElementById("homeLatestNews");
 
     if (nextMatch) {
-
       nextMatch.textContent =
-
         "Wedstrijdgegevens konden niet worden geladen.";
-
     }
 
     if (latestResult) {
-
       latestResult.textContent =
-
         "Uitslag kon niet worden geladen.";
-
     }
 
     if (latestNews) {
-
       latestNews.textContent =
-
         "Nieuws kon niet worden geladen.";
-
     }
-
   }
-
 }
-
 
 /* =====================================================
    BEHEERDERSLOGIN
@@ -1280,6 +955,106 @@ function startLiveMatchListener() {
 }
 
 /* =====================================================
+   AUTOMATISCHE PUSHMELDING
+===================================================== */
+
+function createAutomaticPushMessage(match, eventData, homeScore, awayScore) {
+  const home = match.homeTeam || "Thuisploeg";
+  const away = match.awayTeam || "Uitploeg";
+  const score = `${homeScore} - ${awayScore}`;
+  const minute = eventData.minute
+    ? ` (${eventData.minute}')`
+    : "";
+
+  const description = eventData.description
+    ? ` ${eventData.description}`
+    : "";
+
+  switch (eventData.type) {
+    case "started":
+      return `▶️ De wedstrijd ${home} - ${away} is begonnen!`;
+
+    case "goal-home":
+      return `⚽ DOELPUNT ${home}!${minute} Stand: ${score}.${description}`;
+
+    case "goal-away":
+      return `⚽ Doelpunt ${away}.${minute} Stand: ${score}.${description}`;
+
+    case "yellow":
+      return `🟨 Gele kaart.${minute}${description} Stand: ${score}`;
+
+    case "red":
+      return `🟥 Rode kaart.${minute}${description} Stand: ${score}`;
+
+    case "substitution":
+      return `🔄 Wissel.${minute}${description} Stand: ${score}`;
+
+    case "text":
+      return `📢 ${eventData.description || "Nieuw wedstrijdbericht"} Stand: ${score}`;
+
+    case "halftime":
+      return `⏸️ Rust! Tussenstand ${home} - ${away}: ${score}`;
+
+    case "secondhalf":
+      return `▶️ De tweede helft is begonnen! Stand: ${score}`;
+
+    case "finished":
+      return `🏁 Einde wedstrijd! Eindstand ${home} - ${away}: ${score}`;
+
+    default:
+      return "";
+  }
+}
+
+async function sendAutomaticPush(match, message) {
+  if (!isAdmin || !firebaseAuth?.currentUser) {
+    throw new Error(
+      "Je moet als beheerder ingelogd zijn om een pushmelding te versturen."
+    );
+  }
+
+  const idToken = await getIdToken(
+    firebaseAuth.currentUser,
+    true
+  );
+
+  const response = await fetch(
+    PUSH_WORKER_URL,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${idToken}`
+      },
+      body: JSON.stringify({
+        matchId: match.id,
+        message
+      })
+    }
+  );
+
+  let result;
+
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(
+      `Pushdienst gaf geen geldig antwoord (HTTP ${response.status}).`
+    );
+  }
+
+  if (!response.ok || result.success === false) {
+    throw new Error(
+      result.details ||
+      result.error ||
+      `Push versturen mislukt (HTTP ${response.status}).`
+    );
+  }
+
+  return result.sentCount ?? result.sent ?? 0;
+}
+
+/* =====================================================
    BEHEERDERSCHERM - NIEUWE WEDSTRIJD
 ===================================================== */
 
@@ -1484,22 +1259,51 @@ function createAdminMatchCard(match) {
       startButton.disabled = true;
       startButton.textContent = "Wedstrijd starten...";
 
+      const eventData = {
+        type: "started",
+        minute: "",
+        description: "De wedstrijd is begonnen.",
+        createdAt: Date.now()
+      };
+
       try {
         await updateDoc(
           doc(firestore, "liveMatches", match.id),
           {
             status: "live",
-            events: arrayUnion({
-              type: "started",
-              minute: "",
-              description: "De wedstrijd is begonnen.",
-              createdAt: Date.now()
-            }),
+            events: arrayUnion(eventData),
             updatedAt: serverTimestamp()
           }
         );
 
         showToast("De wedstrijd is begonnen.");
+
+        try {
+          const sent = await sendAutomaticPush(
+            match,
+            createAutomaticPushMessage(
+              match,
+              eventData,
+              match.homeScore || 0,
+              match.awayScore || 0
+            )
+          );
+
+          console.log(
+            "Startmelding verstuurd naar apparaten:",
+            sent
+          );
+
+        } catch (pushError) {
+          console.error(
+            "Automatische startmelding mislukt:",
+            pushError
+          );
+
+          showToast(
+            "Wedstrijd gestart, maar pushmelding is niet verstuurd."
+          );
+        }
 
       } catch (error) {
         console.error(error);
@@ -1516,21 +1320,15 @@ function createAdminMatchCard(match) {
     actions.appendChild(startButton);
   }
 
-  /* EENMALIGE PUSHMELDING VIA CLOUDFLARE */
+  /* EENMALIGE HANDMATIGE PUSHMELDING VIA CLOUDFLARE */
 
   const pushButton = createTextElement(
     "button",
     "secondary-button full-button",
-    match.pushStatus === "sent"
-      ? "Pushmelding verzonden"
-      : "Stuur pushmelding"
+    "Stuur pushmelding"
   );
 
   pushButton.type = "button";
-
-  pushButton.disabled =
-    match.pushStatus === "sent" ||
-    match.pushStatus === "sending";
 
   pushButton.addEventListener("click", async () => {
     if (!isAdmin || !firebaseAuth?.currentUser) {
@@ -1563,58 +1361,9 @@ function createAdminMatchCard(match) {
     pushButton.textContent = "Pushmelding versturen...";
 
     try {
-      const user = firebaseAuth.currentUser;
-      const idToken = await getIdToken(user, true);
-
-      const response = await fetch(
-        PUSH_WORKER_URL,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${idToken}`
-          },
-          body: JSON.stringify({
-            matchId: match.id,
-            message: message.trim()
-          })
-        }
-      );
-
-      let result;
-
-      try {
-        result = await response.json();
-
-      } catch {
-        throw new Error(
-          `De pushdienst gaf geen geldig antwoord. HTTP-status: ${response.status}.`
-        );
-      }
-
-      if (!response.ok || result.success === false) {
-        const errorMessage = [
-          result.error || "Pushmelding versturen mislukt.",
-          `HTTP-status: ${response.status}`,
-          result.stage ? `Stap: ${result.stage}` : "",
-          result.details ? `Details: ${result.details}` : ""
-        ].filter(Boolean).join("\n");
-
-        throw new Error(errorMessage);
-      }
-
-      const sentCount =
-        result.sentCount ??
-        result.sent ??
-        0;
-
-      await updateDoc(
-        doc(firestore, "liveMatches", match.id),
-        {
-          pushStatus: "sent",
-          pushSentAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        }
+      const sentCount = await sendAutomaticPush(
+        match,
+        message.trim()
       );
 
       pushButton.textContent = "Pushmelding verzonden";
@@ -1761,6 +1510,18 @@ function createAdminMatchCard(match) {
     button.textContent = "Bezig...";
 
     try {
+      const currentHomeScore =
+        Number(match.homeScore || 0);
+
+      const currentAwayScore =
+        Number(match.awayScore || 0);
+
+      const nextHomeScore =
+        currentHomeScore + (type === "goal-home" ? 1 : 0);
+
+      const nextAwayScore =
+        currentAwayScore + (type === "goal-away" ? 1 : 0);
+
       const changes = {
         events: arrayUnion(eventData),
         updatedAt: serverTimestamp()
@@ -1798,6 +1559,44 @@ function createAdminMatchCard(match) {
 
       showToast("Wedstrijd bijgewerkt.");
 
+      const pushMessage =
+        createAutomaticPushMessage(
+          match,
+          eventData,
+          nextHomeScore,
+          nextAwayScore
+        );
+
+      if (pushMessage) {
+        try {
+          const sent = await sendAutomaticPush(
+            match,
+            pushMessage
+          );
+
+          console.log(
+            "Automatische push verstuurd:",
+            type,
+            "Apparaten:",
+            sent
+          );
+
+        } catch (pushError) {
+          console.error(
+            "Automatische pushmelding mislukt:",
+            pushError
+          );
+
+          feedback.textContent =
+            "Gebeurtenis opgeslagen, maar pushmelding versturen is mislukt: " +
+            pushError.message;
+
+          showToast(
+            "Wedstrijd bijgewerkt, pushmelding niet verstuurd."
+          );
+        }
+      }
+
     } catch (error) {
       console.error(
         "Gebeurtenis plaatsen mislukt:",
@@ -1826,68 +1625,118 @@ function createAdminMatchCard(match) {
   return card;
 }
 
-
-
-
 /* =====================================================
-   VOORKEUREN
+   PUSHMELDINGEN - VOORKEUREN
 ===================================================== */
+
+function getPreferences() {
+  const checkboxes = document.querySelectorAll(
+    ".category-checkbox"
+  );
+
+  const categories = [];
+
+  checkboxes.forEach(checkbox => {
+    if (checkbox.checked) {
+      categories.push(checkbox.value);
+    }
+  });
+
+  return categories;
+}
 
 function readPreferences() {
   try {
-    const saved = localStorage.getItem("vvzPreferences");
+    const saved = localStorage.getItem(
+      "vvz-notification-categories"
+    );
 
-    if (!saved) {
-      return {
-        categories: []
-      };
-    }
+    if (!saved) return [];
 
-    return JSON.parse(saved);
+    const categories = JSON.parse(saved);
+
+    return Array.isArray(categories)
+      ? categories
+      : [];
 
   } catch (error) {
-    console.warn("Voorkeuren konden niet worden gelezen:", error);
+    console.error(
+      "Voorkeuren lezen mislukt:",
+      error
+    );
 
-    return {
-      categories: []
-    };
+    return [];
   }
 }
 
-function getPreferences() {
-  const selectedCategories = [];
+function savePreferences() {
+  const categories = getPreferences();
+
+  try {
+    localStorage.setItem(
+      "vvz-notification-categories",
+      JSON.stringify(categories)
+    );
+
+    showToast(
+      "Je voorkeuren zijn opgeslagen."
+    );
+
+    if (firebaseAuth?.currentUser) {
+      saveDeviceData().catch(error => {
+        console.error(
+          "Apparaatvoorkeuren opslaan mislukt:",
+          error
+        );
+      });
+    }
+
+  } catch (error) {
+    console.error(
+      "Voorkeuren opslaan mislukt:",
+      error
+    );
+
+    showToast(
+      "Voorkeuren opslaan is niet gelukt."
+    );
+  }
+}
+
+/* Voorkeuren laden */
+
+function loadPreferences() {
+  const savedCategories = readPreferences();
 
   document
-    .querySelectorAll(".category-checkbox:checked")
-    .forEach(input => {
-      selectedCategories.push(input.value);
+    .querySelectorAll(".category-checkbox")
+    .forEach(checkbox => {
+      checkbox.checked =
+        savedCategories.includes(checkbox.value);
     });
-
-  return {
-    categories: selectedCategories
-  };
 }
-
-function savePreferences() {
-  const preferences = getPreferences();
-
-  localStorage.setItem(
-    "vvzPreferences",
-    JSON.stringify(preferences)
-  );
-
-  return preferences;
-}
-
 
 /* =====================================================
-   PUSH-TOKEN OPSLAAN
+   PUSHMELDINGEN - APPARAAT OPSLAAN
 ===================================================== */
 
-async function saveDeviceData(token) {
-  if (!firebaseAuth.currentUser || !firestore || !token) {
-    console.warn("Push-token kon niet worden opgeslagen.");
-    return;
+async function saveDeviceData(token = null) {
+  if (!firebaseAuth?.currentUser || !firestore) {
+    throw new Error(
+      "Je bent niet ingelogd."
+    );
+  }
+
+  const registrationToken =
+    token ||
+    localStorage.getItem(
+      "vvz-fcm-registration-token"
+    );
+
+  if (!registrationToken) {
+    throw new Error(
+      "Er is nog geen push-token beschikbaar."
+    );
   }
 
   const uid = firebaseAuth.currentUser.uid;
@@ -1895,8 +1744,8 @@ async function saveDeviceData(token) {
   await setDoc(
     doc(firestore, "devices", uid),
     {
-      token: token,
-      categories: getPreferences().categories,
+      token: registrationToken,
+      categories: getPreferences(),
       updatedAt: serverTimestamp(),
       platform: "web"
     },
@@ -1905,78 +1754,117 @@ async function saveDeviceData(token) {
     }
   );
 
-  console.log("Push-token opgeslagen.");
+  console.log(
+    "Pushapparaat opgeslagen in Firestore."
+  );
 }
 
-
 /* =====================================================
-   TOKEN TONEN
+   PUSHMELDINGEN - TOKENHULP
 ===================================================== */
 
-function showTokenTools(token) {
-  const tokenElement =
-    document.getElementById("pushToken");
-
-  if (tokenElement) {
-    tokenElement.textContent = token;
+async function showTokenTools() {
+  if (!firebaseAuth?.currentUser) {
+    showToast(
+      "Log eerst in voordat je pushmeldingen inschakelt."
+    );
+    return;
   }
 
-  const tokenPanel =
-    document.getElementById("pushTokenPanel");
+  try {
+    if (!("serviceWorker" in navigator)) {
+      throw new Error(
+        "Deze browser ondersteunt geen service workers."
+      );
+    }
 
-  if (tokenPanel) {
-    tokenPanel.style.display = "block";
+    if (!("Notification" in window)) {
+      throw new Error(
+        "Deze browser ondersteunt geen meldingen."
+      );
+    }
+
+    const registration =
+      await navigator.serviceWorker.ready;
+
+    if (!registration) {
+      throw new Error(
+        "De service worker is niet beschikbaar."
+      );
+    }
+
+    return registration;
+
+  } catch (error) {
+    console.error(
+      "Pushvoorbereiding mislukt:",
+      error
+    );
+
+    showToast(
+      error.message ||
+      "Pushmeldingen voorbereiden is niet gelukt."
+    );
+
+    return null;
   }
 }
 
-
 /* =====================================================
-   PUSHMELDINGEN INSCHAKELEN
+   PUSHMELDINGEN - INSCHAKELEN
 ===================================================== */
 
 const enableNotificationsButton =
-  document.getElementById("enableNotifications");
+  document.getElementById(
+    "enableNotificationsButton"
+  );
 
 if (enableNotificationsButton) {
   enableNotificationsButton.addEventListener(
     "click",
     async () => {
+      if (!firebaseAuth?.currentUser) {
+        showToast(
+          "Log eerst in om pushmeldingen in te schakelen."
+        );
+        return;
+      }
+
+      enableNotificationsButton.disabled = true;
+
+      enableNotificationsButton.textContent =
+        "Pushmeldingen inschakelen...";
+
       try {
         if (!("Notification" in window)) {
-          alert("Meldingen worden niet ondersteund op dit toestel.");
-          return;
-        }
-
-        if (!("serviceWorker" in navigator)) {
-          alert("Service Workers worden niet ondersteund.");
-          return;
+          throw new Error(
+            "Meldingen worden niet ondersteund op dit apparaat."
+          );
         }
 
         const permission =
           await Notification.requestPermission();
 
         if (permission !== "granted") {
-          alert("Je hebt meldingen niet toegestaan.");
-          return;
+          throw new Error(
+            "Toestemming voor meldingen is niet gegeven."
+          );
         }
 
         const registration =
-          await navigator.serviceWorker.ready;
+          await showTokenTools();
 
-        if (!firebaseAuth.currentUser) {
-          await signInAnonymously(firebaseAuth);
+        if (!registration) {
+          throw new Error(
+            "De service worker is niet beschikbaar."
+          );
         }
 
-        const messagingSupported =
-          await isSupported();
-
-        if (!messagingSupported) {
-          alert("Firebase Push wordt niet ondersteund in deze browser.");
-          return;
+        if (!firebaseMessaging) {
+          throw new Error(
+            "Firebase Messaging is nog niet gestart. Vernieuw de app en probeer opnieuw."
+          );
         }
-
-        const firebaseMessaging =
-          getMessaging(firebaseApp);
 
         const token = await getToken(
           firebaseMessaging,
@@ -1987,51 +1875,67 @@ if (enableNotificationsButton) {
         );
 
         if (!token) {
-          alert("Er kon geen push-token worden aangemaakt.");
-          return;
+          throw new Error(
+            "Firebase heeft geen push-token teruggegeven."
+          );
         }
+
+        localStorage.setItem(
+          "vvz-fcm-registration-token",
+          token
+        );
 
         await saveDeviceData(token);
 
-        localStorage.setItem(
-          "vvzPushEnabled",
-          "true"
+        showToast(
+          "Pushmeldingen zijn ingeschakeld!"
         );
 
-        showTokenTools(token);
-
-        alert("Meldingen zijn ingeschakeld!");
+        enableNotificationsButton.textContent =
+          "Pushmeldingen ingeschakeld";
 
       } catch (error) {
         console.error(
-          "Meldingen inschakelen mislukt:",
+          "Pushmeldingen inschakelen mislukt:",
           error
         );
 
-        alert(
-          "Meldingen inschakelen is niet gelukt: " +
-          error.message
+        showToast(
+          error.message ||
+          "Pushmeldingen inschakelen is niet gelukt."
         );
+
+        enableNotificationsButton.textContent =
+          "Pushmeldingen inschakelen";
+
+      } finally {
+        enableNotificationsButton.disabled = false;
       }
     }
   );
 }
 
-
 /* =====================================================
-   LOKALE TESTMELDING
+   PUSHMELDINGEN - LOKALE TEST
 ===================================================== */
 
 const testNotificationButton =
-  document.getElementById("testNotification");
+  document.getElementById(
+    "testNotificationButton"
+  );
 
 if (testNotificationButton) {
   testNotificationButton.addEventListener(
     "click",
     async () => {
       try {
-        if (Notification.permission !== "granted") {
-          alert("Schakel eerst meldingen in.");
+        if (
+          !("Notification" in window) ||
+          Notification.permission !== "granted"
+        ) {
+          showToast(
+            "Schakel eerst pushmeldingen in."
+          );
           return;
         }
 
@@ -2041,11 +1945,15 @@ if (testNotificationButton) {
         await registration.showNotification(
           "VVZ Support",
           {
-            body: "Dit is een testmelding.",
+            body: "Testmelding: meldingen werken op dit apparaat.",
             icon: "./icon-192.png",
             badge: "./icon-192.png",
             tag: "vvz-testmelding"
           }
+        );
+
+        showToast(
+          "Testmelding verstuurd."
         );
 
       } catch (error) {
@@ -2054,17 +1962,16 @@ if (testNotificationButton) {
           error
         );
 
-        alert(
-          "Testmelding mislukt: " + error.message
+        showToast(
+          "Testmelding kon niet worden getoond."
         );
       }
     }
   );
 }
 
-
 /* =====================================================
-   ADMIN: PUSHMELDING VERSTUREN
+   PUSHMELDINGEN - HANDMATIGE MELDING
 ===================================================== */
 
 const notifyButton =
@@ -2074,91 +1981,66 @@ if (notifyButton) {
   notifyButton.addEventListener(
     "click",
     async () => {
+      if (!isAdmin || !firebaseAuth?.currentUser) {
+        showToast(
+          "Alleen beheerders kunnen meldingen versturen."
+        );
+        return;
+      }
+
+      const messageInput =
+        document.getElementById("notificationMessage");
+
+      const message =
+        messageInput?.value.trim();
+
+      if (!message) {
+        showToast(
+          "Vul eerst een bericht in."
+        );
+        return;
+      }
+
+      const matchId =
+        liveMatches[0]?.id || "algemeen";
+
+      notifyButton.disabled = true;
+      notifyButton.textContent =
+        "Melding versturen...";
+
       try {
-        if (!firebaseAuth.currentUser) {
-          alert("Je moet eerst als beheerder inloggen.");
-          return;
-        }
-
-        const matchSelect =
-          document.getElementById("notifyMatch");
-
-        const messageInput =
-          document.getElementById("notifyMessage");
-
-        const matchId =
-          matchSelect?.value;
-
-        const message =
-          messageInput?.value?.trim();
-
-        if (!matchId) {
-          alert("Selecteer eerst een wedstrijd.");
-          return;
-        }
-
-        if (!message) {
-          alert("Vul eerst een bericht in.");
-          return;
-        }
-
-        notifyButton.disabled = true;
-        notifyButton.textContent = "Versturen...";
-
-        const idToken =
-          await getIdToken(firebaseAuth.currentUser);
-
-        const response = await fetch(
-          "https://vvz-support-push.vvztv3686.workers.dev/",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${idToken}`
-            },
-            body: JSON.stringify({
-              matchId: matchId,
-              message: message
-            })
-          }
+        const sent = await sendAutomaticPush(
+          { id: matchId },
+          message
         );
 
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-          throw new Error(
-            result.details ||
-            result.error ||
-            `Versturen mislukt (${response.status})`
-          );
-        }
-
-        const sentCount =
-          result.sentCount ?? result.sent ?? 0;
-
-        alert(
-          `Pushmelding verstuurd. ${sentCount} apparaten bereikt.`
+        showToast(
+          `Pushmelding verstuurd naar ${sent} apparaten.`
         );
+
+        if (messageInput) {
+          messageInput.value = "";
+        }
 
       } catch (error) {
         console.error(
-          "Pushmelding versturen mislukt:",
+          "Handmatige pushmelding mislukt:",
           error
         );
 
-        alert(
+        showToast(
           "Pushmelding versturen mislukt: " +
           error.message
         );
 
       } finally {
         notifyButton.disabled = false;
-        notifyButton.textContent = "Pushmelding versturen";
+        notifyButton.textContent =
+          "Verstuur pushmelding";
       }
     }
   );
 }
-
 
 /* =====================================================
    FIREBASE INITIALISEREN
@@ -2171,90 +2053,84 @@ try {
 
   firestore = getFirestore(firebaseApp);
 
-  console.log("Firebase gestart.");
+  console.log(
+    "Firebase is gestart."
+  );
 
-
-  /* ================================================
-     INLOGSTATUS CONTROLEREN
-  ================================================ */
+  /* INLOGSTATUS CONTROLEREN */
 
   onAuthStateChanged(
     firebaseAuth,
     async user => {
+      isAdmin = false;
+
+      if (!user) {
+        showAdminState(null);
+        return;
+      }
+
       try {
-        if (!user) {
-          isAdmin = false;
-          showAdminState(null);
-          return;
-        }
+        const adminReference = doc(
+          firestore,
+          "Admins",
+          user.uid
+        );
 
-        let adminDocument = null;
+        const adminSnapshot =
+          await getDoc(adminReference);
 
-        try {
-          adminDocument = await getDoc(
-            doc(firestore, "Admins", user.uid)
-          );
+        if (adminSnapshot.exists()) {
+          const adminData =
+            adminSnapshot.data();
 
-        } catch (error) {
-          console.warn(
-            "Admincontrole via Firestore mislukt:",
-            error
-          );
-        }
-
-        if (adminDocument && adminDocument.exists()) {
-          const adminData = adminDocument.data();
-
-          isAdmin =
-            adminData.Role === "Owner" ||
-            adminData.Role === "Admin";
-
-        } else {
-          isAdmin = false;
+          isAdmin = [
+            "Owner",
+            "Admin"
+          ].includes(adminData.Role);
         }
 
         showAdminState(user);
 
         if (isAdmin) {
-          console.log("Beheerder ingelogd.");
-          renderAdminMatchManagement();
+          console.log(
+            "Beheerdersrechten bevestigd."
+          );
         }
-
-        renderLiveMatches();
 
       } catch (error) {
         console.error(
-          "Controleren van de inlogstatus mislukt:",
+          "Beheerderscontrole mislukt:",
           error
         );
+
+        isAdmin = false;
+
+        showAdminState(null);
       }
     }
   );
 
-
-  /* ================================================
-     PAGINA LADEN
-  ================================================ */
+  /* HOMEPAGE LADEN */
 
   loadHomepage();
 
+  /* LIVE WEDSTRIJDEN VOLGEN */
+
   startLiveMatchListener();
 
-
-  /* ================================================
-     FIREBASE MESSAGING STARTEN
-  ================================================ */
+  /* FIREBASE MESSAGING STARTEN */
 
   isSupported()
-    .then(supported => {
+    .then(async supported => {
       if (!supported) {
         console.warn(
-          "Firebase Messaging wordt niet ondersteund in deze browser."
+          "Firebase Messaging wordt niet ondersteund."
         );
         return;
       }
 
-      firebaseMessaging = getMessaging(firebaseApp);
+      firebaseMessaging =
+        getMessaging(firebaseApp);
 
       onMessage(
         firebaseMessaging,
@@ -2267,10 +2143,14 @@ try {
             payload?.notification?.body ||
             "Er is een nieuw bericht.";
 
-          // Toon de melding in de app
-          showToast(`${title}: ${body}`);
+          /* Melding in de app tonen */
 
-          // Toon ook een melding op het toestel
+          showToast(
+            `${title}: ${body}`
+          );
+
+          /* Ook een melding op het toestel tonen */
+
           if (
             "Notification" in window &&
             Notification.permission === "granted" &&
@@ -2283,7 +2163,7 @@ try {
               await registration.showNotification(
                 title,
                 {
-                  body: body,
+                  body,
                   icon: "./icon-192.png",
                   badge: "./icon-192.png",
                   tag: payload?.data?.matchId
@@ -2297,7 +2177,7 @@ try {
 
             } catch (error) {
               console.error(
-                "iPhone-melding tonen mislukt:",
+                "Pushmelding tonen mislukt:",
                 error
               );
             }
@@ -2316,35 +2196,31 @@ try {
       );
     });
 
-
 } catch (error) {
   console.error(
-    "Firebase kon niet worden gestart:",
+    "Firebase initialiseren mislukt:",
     error
+  );
+
+  setLoginStatus(
+    "Firebase kon niet worden gestart. Vernieuw de app en probeer opnieuw."
   );
 }
 
-
 /* =====================================================
-   VOORKEUREN INLADEN
+   VOORKEUREN LADEN EN OPSLAAN
 ===================================================== */
 
-const savedPreferences = readPreferences();
+loadPreferences();
 
 document
   .querySelectorAll(".category-checkbox")
-  .forEach(input => {
-    input.checked =
-      savedPreferences.categories.includes(input.value);
-
-    input.addEventListener(
+  .forEach(checkbox => {
+    checkbox.addEventListener(
       "change",
-      () => {
-        savePreferences();
-      }
+      savePreferences
     );
   });
-
 
 /* =====================================================
    SERVICE WORKER REGISTREREN
@@ -2361,18 +2237,16 @@ if ("serviceWorker" in navigator) {
           );
 
         console.log(
-          "Service Worker geregistreerd:",
+          "Service worker geregistreerd:",
           registration.scope
         );
 
       } catch (error) {
         console.error(
-          "Service Worker registreren mislukt:",
+          "Service worker registreren mislukt:",
           error
         );
       }
     }
   );
 }
-
-
