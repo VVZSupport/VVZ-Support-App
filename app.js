@@ -31,6 +31,12 @@ import {
   increment
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
+import {
+  TEAMS,
+  TEAM_GROUPS
+} from "./teams.js";
+
+
 /* =====================================================
    FIREBASE CONFIGURATIE
 ===================================================== */
@@ -76,6 +82,333 @@ let isAdmin = false;
 let liveMatches = [];
 let adminCheckVersion = 0;
 let authReadyPromise = null;
+
+/* =====================================================
+   TEAMS - OVERZICHT, TEAMPAGINA'S EN VOLGEN
+===================================================== */
+
+const FOLLOWED_TEAMS_KEY = "vvz-followed-teams";
+
+let followedTeams = [];
+
+function readFollowedTeams() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(FOLLOWED_TEAMS_KEY) || "[]"
+    );
+
+    return Array.isArray(saved)
+      ? saved.filter(id => TEAMS.some(team => team.id === id))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFollowedTeamsLocally() {
+  localStorage.setItem(
+    FOLLOWED_TEAMS_KEY,
+    JSON.stringify(followedTeams)
+  );
+}
+
+async function loadFollowedTeams(user = firebaseAuth?.currentUser) {
+  followedTeams = readFollowedTeams();
+
+  if (user && firestore) {
+    try {
+      const snapshot = await getDoc(
+        doc(firestore, "devices", user.uid)
+      );
+
+      if (snapshot.exists()) {
+        const saved = snapshot.data().followedTeams;
+
+        if (Array.isArray(saved)) {
+          followedTeams = saved.filter(id =>
+            TEAMS.some(team => team.id === id)
+          );
+
+          saveFollowedTeamsLocally();
+        }
+      }
+    } catch (error) {
+      console.warn(
+        "Gevolgde teams konden niet uit Firebase worden geladen:",
+        error
+      );
+    }
+  }
+
+  renderTeamRoute();
+}
+
+async function saveFollowedTeams() {
+  saveFollowedTeamsLocally();
+
+  const token = localStorage.getItem(TOKEN_KEY);
+
+  if (token) {
+    try {
+      await ensureFirebaseUser();
+      await saveDeviceData(token);
+    } catch (error) {
+      console.error(
+        "Gevolgde teams opslaan in Firebase mislukt:",
+        error
+      );
+
+      showToast(
+        "Teamkeuze lokaal opgeslagen. Synchroniseren met Firebase is niet gelukt."
+      );
+
+      return;
+    }
+  }
+
+  renderTeamRoute();
+}
+
+async function toggleFollowTeam(teamId) {
+  if (followedTeams.includes(teamId)) {
+    followedTeams = followedTeams.filter(
+      id => id !== teamId
+    );
+
+    showToast("Je volgt dit team niet meer.");
+  } else {
+    followedTeams = [...followedTeams, teamId];
+
+    showToast("Team toegevoegd aan je gevolgde teams.");
+  }
+
+  await saveFollowedTeams();
+}
+
+function createTeamCard(team) {
+  const card = document.createElement("article");
+  card.className = "team-card";
+
+  const name = createTextElement(
+    "h3",
+    "",
+    team.name
+  );
+
+  const followed = followedTeams.includes(team.id);
+
+  const status = createTextElement(
+    "p",
+    "muted",
+    followed ? "★ Je volgt dit team" : "Bekijk de teampagina"
+  );
+
+  const openLink = document.createElement("a");
+  openLink.className = "primary-button full-button";
+  openLink.href = `#team/${team.id}`;
+  openLink.textContent = "Bekijk team →";
+
+  card.append(name, status, openLink);
+
+  return card;
+}
+
+function renderTeamsOverview(container) {
+  container.replaceChildren();
+
+  TEAM_GROUPS.forEach(group => {
+    const teamsInGroup = TEAMS.filter(
+      team => team.group === group
+    );
+
+    const heading = createTextElement(
+      "h3",
+      "teams-group-heading",
+      group
+    );
+
+    const grid = document.createElement("div");
+    grid.className = "teams-grid";
+
+    teamsInGroup.forEach(team => {
+      grid.appendChild(createTeamCard(team));
+    });
+
+    container.append(heading, grid);
+  });
+}
+
+function renderTeamDetail(container, team) {
+  container.replaceChildren();
+
+  const backLink = document.createElement("a");
+  backLink.href = "#teams";
+  backLink.className = "team-back-link";
+  backLink.textContent = "← Terug naar alle teams";
+
+  const heading = createTextElement(
+    "h2",
+    "",
+    team.name
+  );
+
+  const group = createTextElement(
+    "p",
+    "muted",
+    team.group
+  );
+
+  const followButton = createTextElement(
+    "button",
+    followedTeams.includes(team.id)
+      ? "secondary-button full-button"
+      : "primary-button full-button",
+    followedTeams.includes(team.id)
+      ? "★ Je volgt dit team – niet meer volgen"
+      : "☆ Volg dit team"
+  );
+
+  followButton.type = "button";
+
+  followButton.addEventListener("click", async () => {
+    followButton.disabled = true;
+
+    await toggleFollowTeam(team.id);
+
+    followButton.disabled = false;
+  });
+
+  const followInfo = createTextElement(
+    "p",
+    "muted",
+    "Als je pushmeldingen op dit toestel hebt ingeschakeld, bewaren we deze teamkeuze bij je apparaat. De gerichte verzending wordt in de volgende stap aan de pushdienst gekoppeld."
+  );
+
+  const liveHeading = createTextElement(
+    "h3",
+    "",
+    "Live wedstrijdverslagen"
+  );
+
+  const teamMatches = liveMatches.filter(
+    match => match.teamId === team.id
+  );
+
+  const matchContainer = document.createElement("div");
+  matchContainer.className = "team-live-matches";
+
+  if (!teamMatches.length) {
+    matchContainer.appendChild(
+      createTextElement(
+        "p",
+        "muted",
+        "Er is momenteel geen live wedstrijdverslag voor dit team."
+      )
+    );
+  } else {
+    teamMatches.forEach(match => {
+      const card = document.createElement("article");
+      card.className = "live-match-card";
+
+      card.append(
+        createTextElement(
+          "span",
+          "live-match-status",
+          getStatusLabel(match.status)
+        ),
+        createTextElement(
+          "h3",
+          "",
+          `${match.homeTeam} – ${match.awayTeam}`
+        ),
+        createTextElement(
+          "p",
+          "live-score",
+          `${match.homeScore || 0} - ${match.awayScore || 0}`
+        )
+      );
+
+      const events = Array.isArray(match.events)
+        ? [...match.events].sort(
+            (a, b) =>
+              Number(b.createdAt || 0) -
+              Number(a.createdAt || 0)
+          )
+        : [];
+
+      events.forEach(event => {
+        card.appendChild(
+          createTextElement(
+            "p",
+            "live-event-description",
+            `${event.minute ? event.minute + "' – " : ""}${getEventLabel(event)}${event.description ? " – " + event.description : ""}`
+          )
+        );
+      });
+
+      matchContainer.appendChild(card);
+    });
+  }
+
+  container.append(
+    backLink,
+    heading,
+    group,
+    followButton,
+    followInfo,
+    liveHeading,
+    matchContainer
+  );
+}
+
+function renderTeamRoute() {
+  const section = document.getElementById("teams");
+  const overview = document.getElementById("teamsOverview");
+  const detail = document.getElementById("teamDetail");
+
+  if (!section || !overview || !detail) return;
+
+  const route = window.location.hash;
+
+  if (route === "#teams") {
+    overview.hidden = false;
+    detail.hidden = true;
+
+    renderTeamsOverview(overview);
+    return;
+  }
+
+  if (route.startsWith("#team/")) {
+    const teamId = route.substring("#team/".length);
+    const team = TEAMS.find(item => item.id === teamId);
+
+    overview.hidden = true;
+    detail.hidden = false;
+
+    if (team) {
+      renderTeamDetail(detail, team);
+    } else {
+      detail.replaceChildren(
+        createTextElement(
+          "p",
+          "muted",
+          "Dit team kon niet worden gevonden."
+        )
+      );
+    }
+
+    return;
+  }
+
+  overview.hidden = true;
+  detail.hidden = true;
+}
+
+window.addEventListener(
+  "hashchange",
+  renderTeamRoute
+);
+
 
 /* =====================================================
    ALGEMENE FUNCTIES
@@ -1761,11 +2094,15 @@ async function saveDeviceData(token = null) {
   await setDoc(
     doc(firestore, "devices", uid),
     {
-      token: registrationToken,
-      categories: getPreferences(),
-      updatedAt: serverTimestamp(),
-      platform: "web"
-    },
+      
+{
+  token: registrationToken,
+  categories: getPreferences(),
+  followedTeams: followedTeams,
+  updatedAt: serverTimestamp(),
+  platform: "web"
+},
+
     {
       merge: true
     }
